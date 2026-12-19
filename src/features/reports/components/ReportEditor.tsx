@@ -1,4 +1,5 @@
 import {
+  Plus,
   Save,
   X
 } from 'lucide-react';
@@ -15,6 +16,12 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
     editDraft,
     setEditDraft,
     isSavingEdit,
+    isNewDraftRoll,
+    isNewDraftDefect,
+    addDraftRoll,
+    removeDraftRoll,
+    addDraftDefect,
+    removeDraftDefect,
     updateDraftField,
     updateDraftRoll,
     updateDraftDefect,
@@ -82,11 +89,30 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
               roll={roll}
               rollIndex={rollIndex}
               editDraft={editDraft}
+              isNewDraftRoll={isNewDraftRoll}
+              isNewDraftDefect={isNewDraftDefect}
+              removeDraftRoll={removeDraftRoll}
+              addDraftDefect={addDraftDefect}
+              removeDraftDefect={removeDraftDefect}
               updateDraftRoll={updateDraftRoll}
               updateDraftDefect={updateDraftDefect}
               replaceDraftDefectPhoto={replaceDraftDefectPhoto}
             />
           ))}
+
+          <button
+            type="button"
+            onClick={addDraftRoll}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-blue-300 bg-blue-50 px-4 py-3 text-xs font-black uppercase text-blue-700 hover:bg-blue-100"
+          >
+            <Plus size={17} />
+            Add Roll
+          </button>
+          {editDraft.rolls.some((roll) => isNewDraftRoll(roll.id)) && (
+            <p className="text-xs text-gray-500">
+              Update the Quantity Summary if the inspected or accepted totals have changed.
+            </p>
+          )}
         </div>
 
         <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">

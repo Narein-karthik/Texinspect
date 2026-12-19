@@ -1,11 +1,12 @@
 import {
-  ImagePlus
+  ImagePlus,
+  Plus
 } from 'lucide-react';
 import { DEFECT_TYPES } from '../../../constants/inspection';
 import { DefectType, Inspection } from '../../../types';
 import type { ReportEditorState } from '../useReportEditor';
 
-export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, updateDraftDefect, replaceDraftDefectPhoto }: Pick<ReportEditorState, 'editDraft' | 'updateDraftRoll' | 'updateDraftDefect' | 'replaceDraftDefectPhoto'> & { roll: Inspection['rolls'][number]; rollIndex: number }) {
+export function ReportRollFields({ roll, rollIndex, editDraft, isNewDraftRoll, isNewDraftDefect, removeDraftRoll, addDraftDefect, removeDraftDefect, updateDraftRoll, updateDraftDefect, replaceDraftDefectPhoto }: Pick<ReportEditorState, 'editDraft' | 'isNewDraftRoll' | 'isNewDraftDefect' | 'removeDraftRoll' | 'addDraftDefect' | 'removeDraftDefect' | 'updateDraftRoll' | 'updateDraftDefect' | 'replaceDraftDefectPhoto'> & { roll: Inspection['rolls'][number]; rollIndex: number }) {
   return (
     <section
       key={roll.id}
@@ -15,9 +16,14 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
         <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-400">
           Roll {rollIndex + 1}
         </h3>
-        <span className="text-[10px] font-bold text-gray-400">
-          {roll.defects.length} defects
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold text-gray-400">{roll.defects.length} defects</span>
+          {isNewDraftRoll(roll.id) && (
+            <button type="button" onClick={() => removeDraftRoll(roll.id)} className="text-xs font-bold text-rose-600">
+              Remove roll
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -25,6 +31,7 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
           <span className="text-[10px] font-bold text-gray-500">Roll No.</span>
           <input
             required
+            autoFocus={isNewDraftRoll(roll.id)}
             value={roll.rollNumber}
             onChange={(event) => updateDraftRoll(roll.id, { rollNumber: event.target.value })}
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500"
@@ -40,7 +47,7 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
             type="number"
             min="0.01"
             step="0.01"
-            value={editDraft.quantitySummary?.uom === 'Kgs' ? roll.weightKg || '' : roll.lengthYards}
+            value={editDraft.quantitySummary?.uom === 'Kgs' ? roll.weightKg || '' : roll.lengthYards || ''}
             onChange={(event) => updateDraftRoll(
               roll.id,
               editDraft.quantitySummary?.uom === 'Kgs'
@@ -58,7 +65,7 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
             type="number"
             min="0.01"
             step="0.01"
-            value={roll.widthInches}
+            value={roll.widthInches || ''}
             onChange={(event) => updateDraftRoll(roll.id, { widthInches: Number(event.target.value) })}
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -73,7 +80,7 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
             type="number"
             min="0"
             step="0.01"
-            value={editDraft.quantitySummary?.uom === 'Kgs' ? roll.lengthYards : roll.weightKg || ''}
+            value={editDraft.quantitySummary?.uom === 'Kgs' ? roll.lengthYards || '' : roll.weightKg || ''}
             onChange={(event) => updateDraftRoll(
               roll.id,
               editDraft.quantitySummary?.uom === 'Kgs'
@@ -110,8 +117,15 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
               key={defect.id}
               className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50 p-3"
             >
-              <div className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-                Defect {defectIndex + 1}
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  Defect {defectIndex + 1}
+                </span>
+                {isNewDraftDefect(roll.id, defect.id) && (
+                  <button type="button" onClick={() => removeDraftDefect(roll.id, defect.id)} className="text-xs font-bold text-rose-600">
+                    Remove defect
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -214,6 +228,15 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
           ))}
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={() => addDraftDefect(roll.id)}
+        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50"
+      >
+        <Plus size={15} />
+        Add Defect
+      </button>
     </section>
   );
 }

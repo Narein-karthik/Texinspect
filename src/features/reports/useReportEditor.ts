@@ -5,6 +5,7 @@ import { Inspection } from '../../types';
 import { compressEvidenceImage } from '../../utils/evidenceImage';
 import { calculateRollLengthMeters, calculateRollWeightKg } from '../../utils/inspectionCalculations';
 import { buildReportEdits } from './reportEdits';
+import { createReportDefect, createReportRoll, isValidReportRoll } from './reportDraftRolls';
 
 export function useReportEditor(inspection: Inspection | undefined, canEditReport: boolean) {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +38,48 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     setEditDraft((draft) => draft ? { ...draft, [field]: value } : draft);
   };
 
+  const isNewDraftRoll = (rollId: string) =>
+    !inspection?.rolls.some((roll) => roll.id === rollId);
+
+  const isNewDraftDefect = (rollId: string, defectId: string) =>
+    !inspection?.rolls.find((roll) => roll.id === rollId)?.defects.some((defect) => defect.id === defectId);
+
+  const addDraftRoll = () => {
+    const rollId = crypto.randomUUID();
+    setEditDraft((draft) => draft ? {
+      ...draft,
+      rolls: [...draft.rolls, createReportRoll(draft.rolls, rollId)],
+    } : draft);
+  };
+
+  const removeDraftRoll = (rollId: string) => {
+    if (!isNewDraftRoll(rollId)) return;
+    setEditDraft((draft) => draft ? {
+      ...draft,
+      rolls: draft.rolls.filter((roll) => roll.id !== rollId),
+    } : draft);
+  };
+
+  const addDraftDefect = (rollId: string) => {
+    const defect = createReportDefect(crypto.randomUUID(), new Date().toISOString());
+    setEditDraft((draft) => draft ? {
+      ...draft,
+      rolls: draft.rolls.map((roll) => roll.id === rollId
+        ? { ...roll, defects: [...roll.defects, defect] }
+        : roll),
+    } : draft);
+  };
+
+  const removeDraftDefect = (rollId: string, defectId: string) => {
+    if (!isNewDraftDefect(rollId, defectId)) return;
+    setEditDraft((draft) => draft ? {
+      ...draft,
+      rolls: draft.rolls.map((roll) => roll.id === rollId
+        ? { ...roll, defects: roll.defects.filter((defect) => defect.id !== defectId) }
+        : roll),
+    } : draft);
+  };
+
   const updateDraftRoll = (
     rollId: string,
     updates: Partial<Inspection['rolls'][number]>
@@ -58,9 +101,7 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
                   width,
                   Number(nextRoll.weightKg || 0)
                 );
-                if (calculatedLength !== undefined) {
-                  nextRoll.lengthYards = calculatedLength;
-                }
+                nextRoll.lengthYards = calculatedLength ?? 0;
               }
               return nextRoll;
             }
@@ -72,9 +113,7 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
                   width,
                   Number(nextRoll.lengthYards || 0)
                 );
-                if (calculatedWeight !== undefined) {
-                  nextRoll.weightKg = calculatedWeight;
-                }
+                nextRoll.weightKg = calculatedWeight;
               }
               return nextRoll;
             }
@@ -185,6 +224,11 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
   const saveReportEdits = async () => {
     if (!id || !editDraft || !canEditReport) return;
 
+    if (editDraft.rolls.some((roll) => isNewDraftRoll(roll.id) && !isValidReportRoll(roll, editDraft.quantitySummary?.uom))) {
+      alert('Enter a roll number, width and quantity for each new roll. Check the fabric GSM if a measurement cannot be calculated.');
+      return;
+    }
+
     setIsSavingEdit(true);
 
     try {
@@ -201,6 +245,12 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     setEditDraft,
     isSavingEdit,
     openReportEditor,
+    isNewDraftRoll,
+    isNewDraftDefect,
+    addDraftRoll,
+    removeDraftRoll,
+    addDraftDefect,
+    removeDraftDefect,
     updateDraftField,
     updateDraftRoll,
     updateDraftDefect,
