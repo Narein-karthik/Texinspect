@@ -1,11 +1,22 @@
 import {
   ImagePlus
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ReportEditorState } from '../useReportEditor';
 
 export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, isProcessingImage, imageError, isSavingEdit }: Pick<ReportEditorState, 'editDraft' | 'replaceRepresentativeFabricImage' | 'isProcessingImage' | 'imageError' | 'isSavingEdit'>) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const selectedHere = useRef(false);
+
+  // Reveal only the result of this file selection. Reopening an existing report
+  // or editing other fields must leave the inspector's scroll position alone.
+  useLayoutEffect(() => {
+    if (!selectedHere.current || isProcessingImage) return;
+    selectedHere.current = false;
+    resultRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [isProcessingImage, imageError, editDraft.representativeFabricImageUrl]);
+
   const requiredDetails = [
     !editDraft.customerName?.trim() && 'Customer',
     !editDraft.orderNumber?.trim() && 'Order Number',
@@ -42,6 +53,7 @@ export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, 
             const input = event.currentTarget;
             const file = input.files?.[0];
             if (!file) return;
+            selectedHere.current = true;
             // Keep the picker file available until decoding has finished.
             try {
               await replaceRepresentativeFabricImage(file);
@@ -52,27 +64,29 @@ export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, 
         />
       </div>
 
-      {isProcessingImage && <p role="status" className="text-xs font-bold text-gray-600">Preparing your photo for the report...</p>}
-      {imageError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{imageError} {editDraft.representativeFabricImageUrl ? 'Your previous photo is still selected.' : 'No new photo was added.'}</p>}
-      {editDraft.representativeFabricImageUrl && requiredDetails && !isProcessingImage && !imageError && (
-        <p role="status" className="text-xs font-semibold text-amber-800">
-          Photo ready. Enter {requiredDetails} above, then tap Save Changes.
-        </p>
-      )}
+      <div ref={resultRef} className="scroll-my-3 space-y-3">
+        {isProcessingImage && <p role="status" className="text-xs font-bold text-gray-600">Preparing your photo for the report...</p>}
+        {imageError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{imageError} {editDraft.representativeFabricImageUrl ? 'Your previous photo is still selected.' : 'No new photo was added.'}</p>}
+        {editDraft.representativeFabricImageUrl && requiredDetails && !isProcessingImage && !imageError && (
+          <p role="status" className="text-xs font-semibold text-amber-800">
+            Photo ready. Enter {requiredDetails} above, then tap Save Changes.
+          </p>
+        )}
 
-      {editDraft.representativeFabricImageUrl ? (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-          <img
-            src={editDraft.representativeFabricImageUrl}
-            alt="Representative fabric preview"
-            className="h-44 w-full object-cover"
-          />
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-5 text-center text-xs font-bold text-gray-400">
-          No representative image selected.
-        </div>
-      )}
+        {editDraft.representativeFabricImageUrl ? (
+          <div className="h-44 max-h-[30dvh] overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
+            <img
+              src={editDraft.representativeFabricImageUrl}
+              alt="Representative fabric preview"
+              className="h-full w-full object-contain"
+            />
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-5 text-center text-xs font-bold text-gray-400">
+            No representative image selected.
+          </div>
+        )}
+      </div>
     </section>
   );
 }
