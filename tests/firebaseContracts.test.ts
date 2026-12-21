@@ -55,11 +55,11 @@ test('account resolution preserves signup, admin rejection and role selection', 
     const { resolveUser, AdminAccessDeniedError } = await isolatedService('src/services/firebase/accountService.ts', {
       db: {}, auth: { signOut: async () => { signOutCount++; } },
       doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
-      getDoc: async () => ({ exists: () => Boolean(existing), data: () => existing }),
+      getDoc: async (ref: { id: string }) => ({ exists: () => Boolean(existing && ref.id === firebaseUser.uid), data: () => existing }),
       setDoc: async (...args: any[]) => { writes.push(args); },
     });
     await assert.rejects(resolveUser(firebaseUser), AdminAccessDeniedError);
-    assert.match(values.get('tex-inspect-login-error')!, /first-time signup/);
+    assert.match(values.get('tex-inspect-login-error')!, /same Google email/);
     assert.equal(writes.length, 0);
     values.set('tex-inspect-login-mode', 'SIGN_UP');
     const created = await resolveUser(firebaseUser);
@@ -79,6 +79,38 @@ test('account resolution preserves signup, admin rejection and role selection', 
     assert.equal((await resolveUser(firebaseUser)).role, 'INSPECTOR');
     assert.equal((await resolveUser(firebaseUser)).name, 'Stored Name');
     assert.equal(writes.length, 1);
+    // A second Google identity must never inherit the original UID's account,
+    // even if it has the same email in the test fixture.
+    await assert.rejects(resolveUser({ ...firebaseUser, uid: 'different-user' }), AdminAccessDeniedError);
+    assert.equal(writes.length, 1);
+  } finally {
+    globalThis.localStorage = oldStorage;
+    globalThis.window = oldWindow;
+  }
+});
+
+test('account lookup reports permission and transient failures without creating accounts', async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldWindow = globalThis.window;
+  const values = new Map<string, string>([['tex-inspect-login-mode', 'SIGN_IN']]);
+  const writes: any[][] = [];
+  let signOutCount = 0;
+  let lookupError: any = { code: 'permission-denied' };
+  try {
+    globalThis.localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) } as unknown as Storage;
+    globalThis.window = { dispatchEvent: () => true, location: { hostname: 'texinspect.vercel.app' } } as unknown as Window & typeof globalThis;
+    const { resolveUser, AccountLookupError } = await isolatedService('src/services/firebase/accountService.ts', {
+      db: {}, auth: { signOut: async () => { signOutCount++; } },
+      doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
+      getDoc: async () => { throw lookupError; }, setDoc: async (...args: any[]) => { writes.push(args); },
+    });
+    await assert.rejects(resolveUser({ uid: 'user-1', displayName: null, email: 'x@example.test', photoURL: null }), AccountLookupError);
+    assert.match(values.get('tex-inspect-login-error')!, /access was denied/);
+    lookupError = { code: 'unavailable' };
+    await assert.rejects(resolveUser({ uid: 'user-1', displayName: null, email: 'x@example.test', photoURL: null }), AccountLookupError);
+    assert.match(values.get('tex-inspect-login-error')!, /temporarily unavailable/);
+    assert.equal(writes.length, 0);
+    assert.equal(signOutCount, 2);
   } finally {
     globalThis.localStorage = oldStorage;
     globalThis.window = oldWindow;
