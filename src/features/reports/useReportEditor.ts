@@ -1,5 +1,7 @@
 import React from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { usePanel } from '../../hooks/usePanel';
+import { useTabState } from '../../hooks/useTabState';
 import { useStore } from '../../store';
 import { Inspection } from '../../types';
 import { compressEvidenceImage, prepareRepresentativeImage } from '../../utils/evidenceImage';
@@ -8,41 +10,57 @@ import { buildReportEdits } from './reportEdits';
 
 export function useReportEditor(inspection: Inspection | undefined, canEditReport: boolean) {
   const { id } = useParams<{ id: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { panel, openPanel, closePanel } = usePanel();
+  const isEditorOpen = panel === 'edit' && canEditReport;
   const updateInspection = useStore(state => state.updateInspection);
-  const [editDraft, setEditDraft] = React.useState<Inspection | null>(null);
+  const [draft, writeDraft, memoryOnly] = useTabState<Inspection | null>(`report:${id}`, null);
+  const hasDraft = !!draft && canEditReport;
+  const editDraft = hasDraft ? draft : inspection;
+  const staleDraft = hasDraft && (draft.version !== inspection.version || draft.updatedAt !== inspection.updatedAt);
+  const setEditDraft = (update: React.SetStateAction<Inspection>) => {
+    writeDraft(previous => typeof update === 'function' ? update(previous ?? inspection) : update);
+  };
   const [isSavingEdit, setIsSavingEdit] = React.useState(false);
   const [isProcessingImage, setIsProcessingImage] = React.useState(false);
   const [imageError, setImageError] = React.useState('');
   const [saveError, setSaveError] = React.useState('');
   const imageRequest = React.useRef(0);
   const imagePending = React.useRef(false);
-  const autoOpenedEditorRef = React.useRef(false);
+  const scrollPosition = React.useRef(0);
+  const autoOpened = React.useRef(false);
   React.useEffect(() => {
-    if (
-      searchParams.get('edit') === 'final' &&
-      inspection &&
-      canEditReport &&
-      !autoOpenedEditorRef.current
-    ) {
-      autoOpenedEditorRef.current = true;
-      setEditDraft(JSON.parse(JSON.stringify(inspection)) as Inspection);
-      setSearchParams({}, { replace: true });
-    }
-  }, [canEditReport, inspection, searchParams, setSearchParams]);
+    const query = new URLSearchParams(location.search);
+    if (query.get('edit') !== 'final' || !canEditReport || autoOpened.current) return;
+    autoOpened.current = true;
+    query.delete('edit');
+    const report = { pathname: location.pathname, search: query.toString(), hash: location.hash };
+    // Finish Report must leave the preview immediately below the editor in history.
+    navigate(report, { replace: true, state: location.state });
+    navigate(report, { state: { ...location.state, panel: 'edit' } });
+  }, [canEditReport, location, navigate]);
 
   const openReportEditor = () => {
-    setEditDraft(JSON.parse(JSON.stringify(inspection)) as Inspection);
+    if (!hasDraft) scrollPosition.current = 0;
+    if (canEditReport && !isSavingEdit) openPanel('edit');
   };
 
   const closeReportEditor = () => {
     if (isSavingEdit) return;
+    closePanel();
+  };
+
+  const discardChanges = () => {
+    if (isSavingEdit) return;
+    if (hasDraft && !window.confirm('Discard your unsaved changes to this report?')) return;
     imageRequest.current++;
     imagePending.current = false;
     setIsProcessingImage(false);
     setImageError('');
     setSaveError('');
-    setEditDraft(null);
+    writeDraft(null);
+    closePanel();
   };
 
   const updateDraftField = <K extends keyof Inspection>(
@@ -141,27 +159,12 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     } : draft);
   };
 
-  const replaceDraftDefectPhoto = (
-    rollId: string,
-    defectId: string,
-    file?: File
+  const processPhoto = async (
+    file: File | undefined,
+    prepare: (source: File) => Promise<string>,
+    apply: (photoUrl: string) => void
   ) => {
-    if (!file) return;
-
-    compressEvidenceImage(file)
-      .then((photoUrl) => {
-        updateDraftDefect(rollId, defectId, {
-          photoUrl,
-        });
-      })
-      .catch((error) => {
-        console.error('Unable to process defect evidence photo', error);
-        alert('Unable to process this image. Please try again.');
-      });
-  };
-
-  const replaceRepresentativeFabricImage = async (file?: File) => {
-    if (!file) return;
+    if (!file || imagePending.current || isSavingEdit) return;
     const request = ++imageRequest.current;
     imagePending.current = true;
     setIsProcessingImage(true);
@@ -169,13 +172,15 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     setSaveError('');
 
     try {
-      const photoUrl = await prepareRepresentativeImage(file);
-      if (request === imageRequest.current) {
-        updateDraftField('representativeFabricImageUrl', photoUrl);
-      }
+      const photoUrl = await prepare(file);
+      if (request === imageRequest.current) apply(photoUrl);
     } catch {
       if (request === imageRequest.current) {
-        setImageError('Unable to load this photo. Please retry with a JPG, PNG or WebP image.');
+        if (prepare === compressEvidenceImage) {
+          setSaveError('Unable to load the defect photo. Please try again.');
+        } else {
+          setImageError('Unable to load this photo. Please retry with a JPG, PNG or WebP image.');
+        }
       }
     } finally {
       if (request === imageRequest.current) {
@@ -184,6 +189,12 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
       }
     }
   };
+
+  const replaceDraftDefectPhoto = (rollId: string, defectId: string, file?: File) =>
+    processPhoto(file, compressEvidenceImage, photoUrl => updateDraftDefect(rollId, defectId, { photoUrl }));
+
+  const replaceRepresentativeFabricImage = (file?: File) =>
+    processPhoto(file, prepareRepresentativeImage, photoUrl => updateDraftField('representativeFabricImageUrl', photoUrl));
 
   const updateDraftQuantity = (
     field: keyof NonNullable<Inspection['quantitySummary']>,
@@ -199,17 +210,17 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
   };
 
   const saveReportEdits = async () => {
-    if (!id || !editDraft || !canEditReport || isSavingEdit || imagePending.current) return;
+    if (!id || !editDraft || !isEditorOpen || isSavingEdit || imagePending.current || staleDraft) return;
 
     setIsSavingEdit(true);
     setSaveError('');
 
     try {
-      const imageChanged = editDraft.representativeFabricImageUrl !== inspection?.representativeFabricImageUrl;
-      await updateInspection(id, buildReportEdits(editDraft, inspection), { requireRemote: imageChanged });
-
+      await updateInspection(id, buildReportEdits(editDraft, inspection), { requireRemote: true });
+      imageRequest.current++;
+      writeDraft(null);
       setImageError('');
-      setEditDraft(null);
+      closePanel();
     } catch {
       setSaveError('Unable to save the report. Your changes are still open. Check your internet connection and try again.');
     } finally {
@@ -219,7 +230,13 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
 
   return {
     editDraft,
+    scrollPosition,
     setEditDraft,
+    isEditorOpen,
+    hasDraft,
+    memoryOnly,
+    staleDraft,
+    discardChanges,
     isSavingEdit,
     isProcessingImage,
     imageError,

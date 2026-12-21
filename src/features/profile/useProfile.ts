@@ -20,7 +20,7 @@ export function useProfile() {
 
   async function handleLogout() {
     await auth.signOut();
-    navigate('/');
+    navigate('/', { replace: true });
   }
 
   async function handleSaveName(e: React.FormEvent<HTMLFormElement>) {

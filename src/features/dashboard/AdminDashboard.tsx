@@ -110,7 +110,7 @@ export function AdminDashboard({ inspections }: { inspections: Inspection[] }) {
             {recentReports.map((inspection) => (
               <button
                 key={inspection.id}
-                onClick={() => navigate(`/reports/${inspection.id}`)}
+                onClick={() => navigate(`/reports/${inspection.id}`, { state: { from: '/' } })}
                 className="w-full bg-white rounded-3xl p-5 border border-gray-100 shadow-sm text-left flex items-center justify-between gap-4 active:scale-[0.99] transition-all"
               >
                 <div className="min-w-0">

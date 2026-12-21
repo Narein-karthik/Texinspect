@@ -1,3 +1,4 @@
+import { Modal } from '../../../components/common/Modal';
 import {
   X
 } from 'lucide-react';
@@ -5,22 +6,14 @@ import { motion } from 'motion/react';
 import { cn } from '../../../utils/classNames';
 import type { InspectionWorkflow } from '../useInspectionWorkflow';
 
-export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAutomaticRollMeasure, addRollDraft, updateAddRollMeasure }: Pick<InspectionWorkflow, 'setShowAddRoll' | 'addRoll' | 'isWeightPrimary' | 'usesAutomaticRollMeasure' | 'addRollDraft' | 'updateAddRollMeasure'>) {
+export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAutomaticRollMeasure, addRollDraft, setAddRollDraft, rollMemoryOnly, updateAddRollMeasure }: Pick<InspectionWorkflow, 'setShowAddRoll' | 'addRoll' | 'isWeightPrimary' | 'usesAutomaticRollMeasure' | 'addRollDraft' | 'setAddRollDraft' | 'rollMemoryOnly' | 'updateAddRollMeasure'>) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={() => setShowAddRoll(false)}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-      />
-
+    <Modal label="Add Roll" onDismiss={() => setShowAddRoll(false)} className="p-4">
       <motion.div
         initial={{ y: 200, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 200, opacity: 0 }}
-        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-[2rem] p-6 shadow-2xl"
+        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-white rounded-[2rem] p-6 shadow-2xl"
       >
         <div className="flex justify-between items-start mb-6">
           <div>
@@ -34,6 +27,7 @@ export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAu
           </div>
 
           <button
+            aria-label="Close roll form"
             onClick={() => setShowAddRoll(false)}
             className="p-2 bg-gray-50 rounded-full"
           >
@@ -41,6 +35,7 @@ export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAu
           </button>
         </div>
 
+        {rollMemoryOnly && <p role="alert">Keep this tab open until you save the roll.</p>}
         <form onSubmit={addRoll} className="space-y-4">
           <div className="space-y-1">
             <label className="text-xs font-bold text-gray-400 uppercase">
@@ -49,6 +44,8 @@ export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAu
 
             <input
               name="rollNumber"
+              value={addRollDraft.rollNumber}
+              onChange={event => setAddRollDraft({ ...addRollDraft, rollNumber: event.target.value })}
               required
               placeholder="1"
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
@@ -132,6 +129,8 @@ export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAu
 
               <input
                 name="shade"
+                value={addRollDraft.shade}
+                onChange={event => setAddRollDraft({ ...addRollDraft, shade: event.target.value })}
                 placeholder="Optional"
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
               />
@@ -148,6 +147,6 @@ export function AddRollDialog({ setShowAddRoll, addRoll, isWeightPrimary, usesAu
           </div>
         </form>
       </motion.div>
-    </div>
+    </Modal>
   );
 }

@@ -19,7 +19,9 @@ export function InspectionHeader({ inspection, navigate, handleManualVerdict }: 
         </div>
 
         <button
-          onClick={() => navigate(`/reports/${inspection.id}`)}
+          aria-label="Preview report"
+          title="Preview report"
+          onClick={() => navigate(`/reports/${inspection.id}`, { state: { from: `/inspection/${inspection.id}` } })}
           className="p-3 bg-gray-50 rounded-2xl text-gray-400 hover:text-blue-600 active:scale-95 transition-all"
         >
           <FileBarChart size={20} />

@@ -3,17 +3,13 @@ import {
   Download,
   Pencil
 } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ReportDocument } from '../features/reports/components/ReportDocument';
 import { ReportEditor } from '../features/reports/components/ReportEditor';
 import { useReportEditor } from '../features/reports/useReportEditor';
 import { useReportPrint } from '../features/reports/useReportPrint';
 import { useStore } from '../store';
-
-
 import { cn } from '../utils/classNames';
-
 
 export const ReportView = () => {
 
@@ -24,7 +20,10 @@ export const ReportView = () => {
   const updateInspection = useStore((state) => state.updateInspection);
   const currentUser = useStore((state) => state.currentUser);
   const { isPrinting, reportRef, handleDownloadPdf } = useReportPrint();
-  console.log("ALL INSPECTIONS:", inspections);
+  const { state } = useLocation();
+  const fromInspection = state?.from === `/inspection/${id}`;
+  const fromAdmin = state?.from === '/' && currentUser?.role === 'ADMIN';
+  const backLabel = fromInspection ? 'Back to inspection' : fromAdmin ? 'Back to dashboard' : 'Back to reports';
 
   const inspection = inspections.find((i) => i.id === id);
   const canEditReport =
@@ -33,18 +32,9 @@ export const ReportView = () => {
     currentUser.id === inspection.inspectorId;
 
   const editor = useReportEditor(inspection, canEditReport);
-  const { editDraft, openReportEditor } = editor;
+  const { editDraft, openReportEditor, isEditorOpen, hasDraft } = editor;
 
-  if (!inspection) {
-    return (
-      <div className="p-8 text-center uppercase font-black text-gray-400 tracking-widest">
-        Document Registry Error: ID Not Found
-      </div>
-    );
-  }
-
-
-  const canEditVerdict = currentUser?.role !== 'ADMIN';
+  const canEditVerdict = canEditReport;
   const handleManualVerdict = (isPass: boolean) => {
     if (!id) return;
     updateInspection(id, { isPass, verdictOverride: true });
@@ -58,7 +48,10 @@ export const ReportView = () => {
       <header className="flex flex-row justify-between items-center gap-3 max-w-[8.5in] mx-auto w-full print:hidden">
 
         <button
-          onClick={() => navigate(-1)}
+          aria-label={backLabel}
+          title={backLabel}
+          onClick={() => fromInspection || fromAdmin || state?.from === '/reports'
+            ? navigate(-1) : navigate('/reports', { replace: true })}
           className="flex items-center gap-2 text-gray-900 font-black uppercase tracking-widest text-[10px] bg-white px-4 py-3 rounded-2xl shadow-sm border border-gray-100 hover:border-blue-600 transition-colors"
         >
           <ArrowLeft size={16} />
@@ -68,6 +61,8 @@ export const ReportView = () => {
         <div className="flex items-center gap-2">
           {canEditReport && (
             <button
+              aria-label="Edit Report"
+              disabled={editor.isSavingEdit}
               onClick={openReportEditor}
               className="px-4 py-3 bg-white text-blue-700 rounded-2xl flex items-center gap-2 text-[10px] font-black uppercase tracking-widest shadow-sm border border-blue-100 hover:border-blue-500 transition-colors"
             >
@@ -77,6 +72,7 @@ export const ReportView = () => {
           )}
 
           <button
+            aria-label="Download PDF"
             onClick={handleDownloadPdf}
             disabled={isPrinting}
             className="px-4 py-3 bg-gray-900 text-white rounded-2xl flex items-center gap-2 text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-gray-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
@@ -89,6 +85,13 @@ export const ReportView = () => {
         </div>
 
       </header>
+
+      {hasDraft && !isEditorOpen && (
+        <div className="mx-auto flex max-w-[8.5in] items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 print:hidden">
+          <span role="status">{editor.isSavingEdit ? 'Saving changes…' : editor.saveError || 'This report has unsaved edits.'}</span>
+          <button disabled={editor.isSavingEdit} onClick={openReportEditor} className="shrink-0 font-bold underline">Resume editing</button>
+        </div>
+      )}
 
       {canEditVerdict && (
         <div className="max-w-[8.5in] mx-auto w-full print:hidden">
@@ -130,11 +133,7 @@ export const ReportView = () => {
         </div>
       )}
 
-      <AnimatePresence>
-        {editDraft && (
-          <ReportEditor editor={editor} />
-        )}
-      </AnimatePresence>
+      {isEditorOpen && editDraft && <ReportEditor editor={editor} />}
 
       {/* REPORT */}
       <ReportDocument inspection={inspection} reportRef={reportRef} />

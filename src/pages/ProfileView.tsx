@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { Check, LogOut, Pencil, UserRound, X } from 'lucide-react';
 import { getProfileInitials } from '../features/profile/profileStats';
 import { useProfile } from '../features/profile/useProfile';
@@ -5,6 +6,7 @@ import { useProfile } from '../features/profile/useProfile';
 export default function ProfileView() {
 
   const { navigate, user, currentUser, stats, name, setName, isEditingName, setIsEditingName, isSaving, message, setMessage, handleSaveName, handleLogout } = useProfile();
+  const { state } = useLocation();
   const initials = getProfileInitials(currentUser?.name || user?.displayName || '');
 
   return (
@@ -13,7 +15,7 @@ export default function ProfileView() {
       <div className="max-w-md mx-auto bg-white rounded-3xl shadow-xl p-6">
 
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => state?.from ? navigate(-1) : navigate('/', { replace: true })}
           className="text-blue-600 font-semibold mb-6"
         >
           ← Back

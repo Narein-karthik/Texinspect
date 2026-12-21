@@ -30,7 +30,7 @@ export function InspectorDashboard({ inspections }: { inspections: Inspection[] 
       </div>
 
       <button
-        onClick={() => navigate('/new')}
+        onClick={() => navigate('/new', { state: { from: '/' } })}
         className="w-full bg-blue-600 text-white p-6 rounded-[2.5rem] font-black flex items-center justify-center gap-4 shadow-xl shadow-blue-200 active:scale-95 transition-all"
       >
         <Plus size={28} strokeWidth={3} />
@@ -50,10 +50,11 @@ export function InspectorDashboard({ inspections }: { inspections: Inspection[] 
             </div>
           ) : (
             inspections.map((inspection) => (
-              <motion.div
+              <motion.button
+                type="button"
                 key={inspection.id}
-                onClick={() => navigate(`/inspection/${inspection.id}`)}
-                className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex items-center justify-between group active:bg-gray-50 transition-all"
+                onClick={() => navigate(`/inspection/${inspection.id}`, { state: { from: '/' } })}
+                className="w-full text-left bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex items-center justify-between group active:bg-gray-50 transition-all"
               >
                 <div className="flex items-center gap-4">
                   <div className={cn(
@@ -78,7 +79,7 @@ export function InspectorDashboard({ inspections }: { inspections: Inspection[] 
                   </div>
                   <div className="text-[8px] text-gray-400 font-black uppercase">PTS</div>
                 </div>
-              </motion.div>
+              </motion.button>
             ))
           )}
         </div>

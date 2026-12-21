@@ -48,7 +48,9 @@ export function AppHeader({ currentUser, isDesktopMode, showNavigation, navItems
             return (
               <motion.button
                 key={item.path}
-                onClick={() => navigate(item.path)}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => !isActive && navigate(item.path, { state: { from: location.pathname } })}
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.96 }}
                 className={cn(
@@ -105,7 +107,8 @@ export function AppHeader({ currentUser, isDesktopMode, showNavigation, navItems
         </div>
 
         <motion.button
-          onClick={() => navigate('/profile')}
+          aria-label="Profile"
+          onClick={() => location.pathname !== '/profile' && navigate('/profile', { state: { from: location.pathname } })}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.92 }}
           className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-200 overflow-hidden"

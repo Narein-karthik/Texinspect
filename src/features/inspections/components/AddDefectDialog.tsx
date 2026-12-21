@@ -1,3 +1,4 @@
+import { Modal } from '../../../components/common/Modal';
 import {
   Camera,
   X
@@ -11,6 +12,9 @@ import type { InspectionWorkflow } from '../useInspectionWorkflow';
 
 export function AddDefectDialog({
   inspection,
+  defect,
+  setDefect,
+  defectMemoryOnly,
   showAddDefect,
   setShowAddDefect,
   addDefect,
@@ -20,17 +24,9 @@ export function AddDefectDialog({
   setDefectPhoto,
   defectComment,
   setDefectComment
-}: Pick<InspectionWorkflow, 'inspection' | 'showAddDefect' | 'setShowAddDefect' | 'addDefect' | 'photoEvidenceEnabled' | 'handlePhotoEvidenceToggle' | 'defectPhoto' | 'setDefectPhoto' | 'defectComment' | 'setDefectComment'>) {
+}: Pick<InspectionWorkflow, 'inspection' | 'defect' | 'setDefect' | 'defectMemoryOnly' | 'showAddDefect' | 'setShowAddDefect' | 'addDefect' | 'photoEvidenceEnabled' | 'handlePhotoEvidenceToggle' | 'defectPhoto' | 'setDefectPhoto' | 'defectComment' | 'setDefectComment'>) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={() => setShowAddDefect(null)}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-      />
-
+    <Modal label="Record Defect" onDismiss={() => setShowAddDefect(null)} className="p-4">
       <motion.div
         layoutId="defect-modal"
         initial={{ y: 200, opacity: 0 }}
@@ -41,7 +37,7 @@ export function AddDefectDialog({
                 w-full
                 max-w-lg
                 max-h-[90vh]
-                overflow-y-auto
+                overflow-y-auto overscroll-contain
                 bg-white
                 rounded-[2rem]
                 p-6
@@ -63,6 +59,7 @@ export function AddDefectDialog({
           </div>
 
           <button
+            aria-label="Close defect form"
             onClick={() => setShowAddDefect(null)}
             className="p-2 bg-gray-50 rounded-full"
           >
@@ -70,6 +67,7 @@ export function AddDefectDialog({
           </button>
         </div>
 
+        {defectMemoryOnly && <p role="alert">Keep this tab open until you save the defect.</p>}
         <form onSubmit={addDefect} className="space-y-6">
           {/* severity */}
           <div className="space-y-2">
@@ -86,7 +84,8 @@ export function AddDefectDialog({
                     value={pt}
                     className="peer hidden"
                     required
-                    defaultChecked={pt === 1}
+                    checked={pt === defect.severity}
+                    onChange={() => setDefect({ ...defect, severity: pt })}
                   />
 
                   <div className="h-12 border-2 border-gray-100 rounded-xl flex items-center justify-center font-black text-gray-400 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-600 transition-all uppercase text-xs">
@@ -107,6 +106,8 @@ export function AddDefectDialog({
               <input
                 type="number"
                 name="meterLocation"
+                value={defect.meterLocation}
+                onChange={event => setDefect({ ...defect, meterLocation: event.target.value })}
                 required
                 placeholder="0.0"
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none"
@@ -120,6 +121,8 @@ export function AddDefectDialog({
 
               <select
                 name="type"
+                value={defect.type}
+                onChange={event => setDefect({ ...defect, type: event.target.value })}
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none"
               >
                 {DEFECT_TYPES.map((type) => (
@@ -241,6 +244,6 @@ export function AddDefectDialog({
           </div>
         </form>
       </motion.div>
-    </div>
+    </Modal>
   );
 }

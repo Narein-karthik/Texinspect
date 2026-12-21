@@ -1,20 +1,11 @@
+import { Modal } from '../../../components/common/Modal';
 import { Trash2 } from 'lucide-react';
 import { useReportsList } from '../../../features/reports/useReportsList';
 
 export function DeleteReportDialog({ reportToDelete, isDeleting, setReportToDelete, confirmDelete }: Pick<ReturnType<typeof useReportsList>, 'reportToDelete' | 'isDeleting' | 'setReportToDelete' | 'confirmDelete'>) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-4 sm:items-center">
-      <button
-        type="button"
-        className="absolute inset-0 bg-black/45 backdrop-blur-sm"
-        aria-label="Close delete confirmation"
-        onClick={() => !isDeleting && setReportToDelete(null)}
-      />
-
+    <Modal label="Delete this report?" onDismiss={() => !isDeleting && setReportToDelete(null)} className="p-4">
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-report-title"
         className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-600">
@@ -47,6 +38,6 @@ export function DeleteReportDialog({ reportToDelete, isDeleting, setReportToDele
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

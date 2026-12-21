@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react';
+import { Modal } from '../../../components/common/Modal';
 import {
   Save,
   X
@@ -19,6 +21,10 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
     imageError,
     saveError,
     closeReportEditor,
+    hasDraft,
+    memoryOnly,
+    staleDraft,
+    discardChanges,
     updateDraftField,
     updateDraftRoll,
     updateDraftDefect,
@@ -27,18 +33,16 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
     updateDraftQuantity,
     saveReportEdits
   } = editor;
-  return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 print:hidden">
-      <motion.button
-        type="button"
-        aria-label="Close report editor"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={closeReportEditor}
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-      />
+  const viewport = useRef<HTMLDivElement>(null);
+  const { scrollPosition } = editor;
+  useLayoutEffect(() => {
+    const container = viewport.current;
+    container.scrollTop = scrollPosition.current;
+    return () => { scrollPosition.current = container.scrollTop; };
+  }, [scrollPosition]);
 
+  return (
+    <Modal label="Edit Report" onDismiss={closeReportEditor} className="p-0 sm:p-4">
       <motion.form
         initial={{ y: 80, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -54,8 +58,8 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
             <h2 className="text-lg font-black text-gray-900">
               Edit Report
             </h2>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-              Changes update the saved inspection
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+              {memoryOnly ? 'Draft in memory only. Save before refresh.' : hasDraft ? 'Unsaved changes in this tab' : 'Changes update the saved inspection'}
             </p>
           </div>
 
@@ -70,50 +74,53 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
           </button>
         </header>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
-          <ReportDetailsFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftField={updateDraftField} />
+        <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          <fieldset disabled={isSavingEdit || isProcessingImage || staleDraft} className="min-w-0 space-y-5">
+            <ReportDetailsFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftField={updateDraftField} />
 
-          {editDraft.fabricType && (
-            <ReportConstructionFields editDraft={editDraft} setEditDraft={setEditDraft} />
-          )}
+            {editDraft.fabricType && (
+              <ReportConstructionFields editDraft={editDraft} setEditDraft={setEditDraft} />
+            )}
 
-          <ReportImageField
-            editDraft={editDraft}
-            replaceRepresentativeFabricImage={replaceRepresentativeFabricImage}
-            isProcessingImage={isProcessingImage}
-            isSavingEdit={isSavingEdit}
-            imageError={imageError}
-          />
-
-          <ReportQuantityFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftQuantity={updateDraftQuantity} />
-
-          {editDraft.rolls.map((roll, rollIndex) => (
-            <ReportRollFields
-              key={roll.id}
-              roll={roll}
-              rollIndex={rollIndex}
+            <ReportImageField
               editDraft={editDraft}
-              updateDraftRoll={updateDraftRoll}
-              updateDraftDefect={updateDraftDefect}
-              replaceDraftDefectPhoto={replaceDraftDefectPhoto}
+              replaceRepresentativeFabricImage={replaceRepresentativeFabricImage}
+              isProcessingImage={isProcessingImage}
+              isSavingEdit={isSavingEdit}
+              imageError={imageError}
             />
-          ))}
+
+            <ReportQuantityFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftQuantity={updateDraftQuantity} />
+
+            {editDraft.rolls.map((roll, rollIndex) => (
+              <ReportRollFields
+                key={roll.id}
+                roll={roll}
+                rollIndex={rollIndex}
+                editDraft={editDraft}
+                updateDraftRoll={updateDraftRoll}
+                updateDraftDefect={updateDraftDefect}
+                replaceDraftDefectPhoto={replaceDraftDefectPhoto}
+              />
+            ))}
+          </fieldset>
         </div>
 
+        {staleDraft && !isSavingEdit && <p role="alert" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">This report changed since you started editing. Review your draft and discard it to load the latest report.</p>}
         {saveError && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{saveError}</p>}
         <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">
           <button
             type="button"
-            onClick={closeReportEditor}
+            onClick={discardChanges}
             disabled={isSavingEdit}
             className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-black uppercase text-gray-500"
           >
-            Cancel
+            {hasDraft ? 'Discard' : 'Cancel'}
           </button>
 
           <button
             type="submit"
-            disabled={isSavingEdit || isProcessingImage}
+            disabled={isSavingEdit || isProcessingImage || staleDraft}
             className="flex-[2] rounded-2xl bg-blue-600 py-3 text-xs font-black uppercase text-white shadow-lg shadow-blue-200 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Save size={17} />
@@ -121,6 +128,6 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
           </button>
         </footer>
       </motion.form>
-    </div>
+    </Modal>
   );
 }
