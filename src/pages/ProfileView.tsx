@@ -1,9 +1,11 @@
-import { Check, LogOut, Pencil, X } from 'lucide-react';
+import { Check, LogOut, Pencil, UserRound, X } from 'lucide-react';
+import { getProfileInitials } from '../features/profile/profileStats';
 import { useProfile } from '../features/profile/useProfile';
 
 export default function ProfileView() {
 
-  const { navigate, user, currentUser, name, setName, isEditingName, setIsEditingName, isSaving, message, setMessage, handleSaveName, handleLogout } = useProfile();
+  const { navigate, user, currentUser, stats, name, setName, isEditingName, setIsEditingName, isSaving, message, setMessage, handleSaveName, handleLogout } = useProfile();
+  const initials = getProfileInitials(currentUser?.name || user?.displayName || '');
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] p-6">
@@ -19,11 +21,17 @@ export default function ProfileView() {
 
         <div className="flex flex-col items-center">
 
-          <img
-            src={user?.photoURL || 'https://i.pravatar.cc/150'}
-            alt="profile"
-            className="w-28 h-28 rounded-full border-4 border-blue-500"
-          />
+          {user?.photoURL ? (
+            <img
+              src={user.photoURL}
+              alt="Profile"
+              className="w-28 h-28 rounded-full border-4 border-blue-500 object-cover"
+            />
+          ) : (
+            <div className="w-28 h-28 rounded-full border-4 border-blue-500 flex items-center justify-center bg-blue-50 text-blue-600 text-3xl font-black" aria-label="Profile">
+              {initials || <UserRound size={36} />}
+            </div>
+          )}
 
           <form onSubmit={handleSaveName} className="w-full mt-4 space-y-3">
             <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 text-center">
@@ -107,7 +115,7 @@ export default function ProfileView() {
             </p>
 
             <h2 className="text-3xl font-black text-blue-600">
-              24
+              {stats?.defectsLogged.toLocaleString() ?? '-'}
             </h2>
           </div>
 
@@ -117,7 +125,7 @@ export default function ProfileView() {
             </p>
 
             <h2 className="text-3xl font-black text-green-600">
-              12
+              {stats?.rollsCompleted.toLocaleString() ?? '-'}
             </h2>
           </div>
 

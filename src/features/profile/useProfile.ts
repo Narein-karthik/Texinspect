@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { auth } from '../../services/firebase/client';
 import { saveProfileName } from '../../services/firebase/profileService';
 import { useStore } from '../../store';
+import { getProfileStats } from './profileStats';
 
 export function useProfile() {
   const navigate = useNavigate();
 
   const user = auth.currentUser;
   const currentUser = useStore((state) => state.currentUser);
+  const inspections = useStore((state) => state.inspections);
+  const stats = currentUser ? getProfileStats(inspections, currentUser.id) : null;
   const setCurrentUser = useStore((state) => state.setCurrentUser);
   const [name, setName] = React.useState(currentUser?.name || user?.displayName || '');
   const [isEditingName, setIsEditingName] = React.useState(false);
@@ -43,5 +46,5 @@ export function useProfile() {
     }
   }
 
-  return { navigate, user, currentUser, name, setName, isEditingName, setIsEditingName, isSaving, message, setMessage, handleSaveName, handleLogout };
+  return { navigate, user, currentUser, stats, name, setName, isEditingName, setIsEditingName, isSaving, message, setMessage, handleSaveName, handleLogout };
 }
