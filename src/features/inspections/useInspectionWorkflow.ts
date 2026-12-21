@@ -1,4 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { usePanel } from '../../hooks/usePanel';
+import { useTabState } from '../../hooks/useTabState';
+import { DEFECT_TYPES } from '../../constants/inspection';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../../store';
 import { Defect, DefectType, Roll } from '../../types';
@@ -16,16 +19,30 @@ export function useInspectionWorkflow() {
 
   const inspection = inspections.find((i) => i.id === id);
 
-  const [activeRollId, setActiveRollId] = useState<string | null>(null);
-  const [showAddRoll, setShowAddRoll] = useState(false);
-  const [showAddDefect, setShowAddDefect] = useState<{ rollId: string } | null>(null);
+  const { panel, openPanel, closePanel } = usePanel();
+  const [selectedRoll, setActiveRollId] = useTabState<string | null>(`active-roll:${id}`, null);
+  // Forward must reopen the same roll even if another roll was selected after Back.
+  const defectRoll = panel?.startsWith('defect:') ? panel.slice('defect:'.length) : null;
+  const activeRoll = inspection.rolls.find(roll => roll.id === (defectRoll ?? selectedRoll)) ?? inspection.rolls[0];
+  const activeRollId = activeRoll?.id;
+  const showAddRoll = panel === 'roll';
+  const setShowAddRoll = (show: boolean) => show ? openPanel('roll') : closePanel();
+  const showAddDefect = defectRoll && activeRollId === defectRoll ? { rollId: defectRoll } : null;
+  const setShowAddDefect = (target: { rollId: string } | null) => {
+    if (target) openPanel(`defect:${target.rollId}`);
+    else closePanel();
+  };
 
-  const [defectComment, setDefectComment] = useState('');
-  const [defectPhoto, setDefectPhoto] = useState<string | null>(null);
-  const [addRollDraft, setAddRollDraft] = useState({
-    lengthYards: '',
-    widthInches: '',
-    weightKg: '',
+  const [defect, setDefect, defectMemoryOnly] = useTabState(`defect:${id}:${activeRollId}`, {
+    severity: 1, type: DEFECT_TYPES[0] as string, meterLocation: '', comment: '', photo: null as string | null,
+  });
+  const { comment: defectComment, photo: defectPhoto } = defect;
+  const setDefectComment = (change: React.SetStateAction<string>) => {
+    setDefect(previous => ({ ...previous, comment: typeof change === 'function' ? change(previous.comment) : change }));
+  };
+  const setDefectPhoto = (photo: string | null) => setDefect(previous => ({ ...previous, photo }));
+  const [addRollDraft, setAddRollDraft, rollMemoryOnly] = useTabState(`roll:${id}`, {
+    rollNumber: '', shade: '', lengthYards: '', widthInches: '', weightKg: '',
   });
 
   const updateAddRollMeasure = (
@@ -71,14 +88,6 @@ export function useInspectionWorkflow() {
     });
   };
 
-  useEffect(() => {
-    if (inspection && inspection.rolls.length > 0 && !activeRollId) {
-      setActiveRollId(inspection.rolls[0].id);
-    }
-  }, [inspection, activeRollId]);
-
-
-  const activeRoll = inspection?.rolls.find((r) => r.id === activeRollId);
   const isWeightPrimary = inspection?.quantitySummary?.uom === 'Kgs';
   const usesAutomaticRollMeasure =
     inspection?.quantitySummary?.uom === 'Meters' || isWeightPrimary;
@@ -100,8 +109,8 @@ export function useInspectionWorkflow() {
   };
 
   const completeInspection = () => {
-    handleUpdate({ status: 'COMPLETED' });
-    navigate(`/reports/${inspection.id}?edit=final`);
+    if (inspection.status !== 'COMPLETED') handleUpdate({ status: 'COMPLETED' });
+    navigate(`/reports/${inspection.id}?edit=final`, { state: { from: `/inspection/${inspection.id}` } });
   };
 
   const addRoll = (e: React.FormEvent<HTMLFormElement>) => {
@@ -147,7 +156,7 @@ export function useInspectionWorkflow() {
 
     setActiveRollId(newRoll.id);
     setShowAddRoll(false);
-    setAddRollDraft({ lengthYards: '', widthInches: '', weightKg: '' });
+    setAddRollDraft({ rollNumber: '', shade: '', lengthYards: '', widthInches: '', weightKg: '' });
   };
 
   const addDefect = (e: React.FormEvent<HTMLFormElement>) => {
@@ -194,8 +203,8 @@ export function useInspectionWorkflow() {
         : getPassFailStatus(pointsPer100) === 'PASS',
     });
 
-    setDefectComment('');
-    setDefectPhoto(null);
+    setActiveRollId(showAddDefect.rollId);
+    setDefect({ severity: 1, type: DEFECT_TYPES[0], meterLocation: '', comment: '', photo: null });
     setShowAddDefect(null);
   };
 
@@ -213,6 +222,11 @@ export function useInspectionWorkflow() {
     defectPhoto,
     setDefectPhoto,
     addRollDraft,
+    setAddRollDraft,
+    rollMemoryOnly,
+    defect,
+    setDefect,
+    defectMemoryOnly,
     updateAddRollMeasure,
     activeRoll,
     isWeightPrimary,

@@ -17,6 +17,11 @@ const storage = {
   },
 };
 
+// Finish loading the local cache before Firebase establishes the active account.
+// A late IndexedDB read must never replace the signed-in user or their reports.
+let finishHydration: () => void;
+export const storeReady = new Promise<void>(resolve => { finishHydration = resolve; });
+
 export const useStore = create<InspectionStore>()(
   persist(
     (set, getStore) => ({
@@ -48,7 +53,7 @@ export const useStore = create<InspectionStore>()(
         if (options?.requireRemote) {
           const current = getStore().inspections.find((inspection) => inspection.id === id);
           if (!current) throw new Error('Inspection not found.');
-          if (!navigator.onLine) throw new Error('Internet connection required to upload the image.');
+          if (!navigator.onLine) throw new Error('Internet connection required to save this report.');
 
           await inspectionService.saveInspection({ ...current, ...updates });
           set((state) => ({
@@ -99,6 +104,7 @@ export const useStore = create<InspectionStore>()(
     }),
     {
       name: 'tex-inspect-storage',
+      onRehydrateStorage: () => () => finishHydration(),
       storage: createJSONStorage(() => storage as any),
     }
   )

@@ -27,7 +27,8 @@ export function BottomNavigation({ navItems }: { navItems: NavigationItem[] }) {
 
         <motion.button
           key={item.path}
-          onClick={() => navigate(item.path)}
+          aria-current={location.pathname === item.path ? 'page' : undefined}
+          onClick={() => location.pathname !== item.path && navigate(item.path, { state: { from: location.pathname } })}
           whileTap={{ scale: 0.88 }}
           className={cn(
             "flex flex-col items-center gap-1 transition-all touch-target",

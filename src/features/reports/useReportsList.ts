@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../../store';
+import { useTabState } from '../../hooks/useTabState';
+import { usePanel } from '../../hooks/usePanel';
 import { Inspection } from '../../types';
 
 export function useReportsList() {
@@ -9,12 +11,18 @@ export function useReportsList() {
   const inspections = useStore((state) => state.inspections);
   const currentUser = useStore((state) => state.currentUser);
   const deleteInspection = useStore((state) => state.deleteInspection);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedInspector, setSelectedInspector] = useState('');
-  const [selectedCustomer, setSelectedCustomer] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [reportToDelete, setReportToDelete] = useState<Inspection | null>(null);
+  const [searchTerm, setSearchTerm] = useTabState('reports:searchTerm', '');
+  const [selectedInspector, setSelectedInspector] = useTabState('reports:selectedInspector', '');
+  const [selectedCustomer, setSelectedCustomer] = useTabState('reports:selectedCustomer', '');
+  const [startDate, setStartDate] = useTabState('reports:startDate', '');
+  const [endDate, setEndDate] = useTabState('reports:endDate', '');
+  const { panel, openPanel, closePanel } = usePanel();
+  const reportToDelete = currentUser?.role === 'ADMIN' && panel?.startsWith('delete:')
+    ? inspections.find(item => panel === `delete:${item.id}`) : null;
+  const setReportToDelete = (report: Inspection | null) => {
+    if (report) openPanel(`delete:${report.id}`);
+    else closePanel();
+  };
   const [isDeleting, setIsDeleting] = useState(false);
 
   const inspectors = useMemo(

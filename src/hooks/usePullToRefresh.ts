@@ -1,59 +1,62 @@
-import React from 'react';
+import { useLayoutEffect, useRef, useState, type TouchEvent } from 'react';
 
-export function usePullToRefresh() {
-  const touchStartY = React.useRef<number | null>(null);
-  const pullDistanceRef = React.useRef(0);
-  const [pullDistance, setPullDistance] = React.useState(0);
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
-  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    const scrollContainer = document.getElementById('root');
+export function canPullToRefresh(pathname: string, panel: string | undefined, pending: boolean) {
+  return !panel && !pending && (pathname === '/' || pathname === '/reports');
+}
 
-    if (
-      isRefreshing ||
-      event.touches.length !== 1 ||
-      (scrollContainer?.scrollTop ?? 0) > 0
-    ) {
-      touchStartY.current = null;
-      return;
-    }
+export function getPullDistance(dx: number, dy: number) {
+  if (dy < 0 || Math.abs(dx) > dy) return null;
+  return Math.min(dy * 0.45, 96);
+}
 
-    touchStartY.current = event.touches[0].clientY;
-  };
+export function usePullToRefresh(enabled: boolean) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const distance = useRef(0);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
-    if (touchStartY.current === null || isRefreshing) return;
-
-    const scrollContainer = document.getElementById('root');
-    if ((scrollContainer?.scrollTop ?? 0) > 0) {
-      touchStartY.current = null;
-      pullDistanceRef.current = 0;
-      setPullDistance(0);
-      return;
-    }
-
-    const distance = event.touches[0].clientY - touchStartY.current;
-    const resistedDistance = distance > 0 ? Math.min(distance * 0.45, 96) : 0;
-
-    pullDistanceRef.current = resistedDistance;
-    setPullDistance(resistedDistance);
-  };
-
-  const handleTouchEnd = () => {
-    touchStartY.current = null;
-
-    if (pullDistanceRef.current >= 64) {
-      setIsRefreshing(true);
-      setPullDistance(56);
-
-      window.setTimeout(() => {
-        window.location.reload();
-      }, 350);
-      return;
-    }
-
-    pullDistanceRef.current = 0;
+  const resetGesture = () => {
+    start.current = null;
+    distance.current = 0;
     setPullDistance(0);
   };
 
-  return { pullDistance, isRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd };
+  useLayoutEffect(() => {
+    if (!enabled) {
+      resetGesture();
+      setIsRefreshing(false);
+      return;
+    }
+    if (!isRefreshing) return;
+    const timer = window.setTimeout(() => window.location.reload(), 350);
+    return () => window.clearTimeout(timer);
+  }, [enabled, isRefreshing]);
+
+  const atTop = () => (document.getElementById('root')?.scrollTop ?? 0) <= 0;
+  const handleTouchStart = (event: TouchEvent) => {
+    resetGesture();
+    if (!enabled || !navigator.onLine || isRefreshing || event.touches.length !== 1 || !atTop()) return;
+    if (event.target instanceof Element && event.target.closest('dialog,input,textarea,select')) return;
+    const touch = event.touches[0];
+    start.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchMove = (event: TouchEvent) => {
+    if (!start.current) return;
+    if (!enabled || !atTop() || event.touches.length !== 1) return resetGesture();
+    const touch = event.touches[0];
+    const pull = getPullDistance(touch.clientX - start.current.x, touch.clientY - start.current.y);
+    if (pull === null) return resetGesture();
+    distance.current = pull;
+    setPullDistance(distance.current);
+  };
+
+  const handleTouchEnd = () => {
+    if (enabled && navigator.onLine && start.current && atTop() && distance.current >= 64) {
+      setIsRefreshing(true);
+    }
+    resetGesture();
+  };
+
+  return { pullDistance, isRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel: resetGesture };
 }

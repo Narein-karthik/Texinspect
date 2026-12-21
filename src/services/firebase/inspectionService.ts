@@ -179,7 +179,8 @@ export const inspectionService = {
 
   subscribeToInspections(
     userId: string,
-    callback: (inspections: Inspection[]) => void
+    callback: (inspections: Inspection[]) => void,
+    onError?: () => void
   ) {
 
     const q = query(
@@ -201,7 +202,7 @@ export const inspectionService = {
       },
 
       (error) => {
-
+        if (onError) return onError();
         handleFirestoreError(
           error,
           OperationType.LIST,
@@ -212,7 +213,8 @@ export const inspectionService = {
   },
 
   subscribeToAllInspections(
-    callback: (inspections: Inspection[]) => void
+    callback: (inspections: Inspection[]) => void,
+    onError?: () => void
   ) {
 
     return onSnapshot(
@@ -229,7 +231,7 @@ export const inspectionService = {
       },
 
       (error) => {
-
+        if (onError) return onError();
         handleFirestoreError(
           error,
           OperationType.LIST,

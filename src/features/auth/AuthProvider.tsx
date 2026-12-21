@@ -2,7 +2,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import React, { useEffect } from 'react';
 import { auth } from '../../services/firebase/client';
 import { inspectionService } from '../../services/firebase/inspectionService';
-import { useStore } from '../../store';
+import { storeReady, useStore } from '../../store';
 
 import { AccountLookupError, AdminAccessDeniedError, resolveUser } from '../../services/firebase/accountService';
 
@@ -11,17 +11,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setInspections = useStore((state) => state.setInspections);
   const currentUser = useStore((state) => state.currentUser);
 
+  const [authReady, setAuthReady] = React.useState(false);
+  const [records, setRecords] = React.useState<'loading' | 'ready' | 'error'>('loading');
+
   useEffect(() => {
     let generation = 0;
-    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
       const currentGeneration = ++generation;
+      await storeReady;
+      if (currentGeneration !== generation) return;
       if (firebaseUser) {
+        setAuthReady(false);
         resolveUser(firebaseUser)
           .then((user) => {
-            if (currentGeneration === generation) setCurrentUser(user);
+            if (currentGeneration !== generation) return;
+            const previous = useStore.getState().currentUser;
+            if (previous?.id !== user.id || previous.role !== user.role) {
+              setInspections([]);
+              setRecords('loading');
+            }
+            setCurrentUser(user);
+            setAuthReady(true);
           })
           .catch((error) => {
             if (currentGeneration !== generation) return;
+            setAuthReady(true);
             if (error instanceof AdminAccessDeniedError) {
               setCurrentUser(null);
               setInspections([]);
@@ -32,6 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setInspections([]);
           });
       } else {
+        setAuthReady(true);
+        setRecords('loading');
         setCurrentUser(null);
         setInspections([]);
       }
@@ -44,18 +60,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setCurrentUser, setInspections]);
 
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!authReady || !currentUser?.id) return;
+    let active = true;
+    const receive = (data: Parameters<typeof setInspections>[0]) => {
+      if (!active) return;
+      setInspections(data);
+      setRecords('ready');
+    };
+    const failed = () => { if (active) setRecords('error'); };
+    const unsubscribe = currentUser.role === 'ADMIN'
+      ? inspectionService.subscribeToAllInspections(receive, failed)
+      : inspectionService.subscribeToInspections(currentUser.id, receive, failed);
 
-    const unsubscribeInspections = currentUser.role === 'ADMIN'
-      ? inspectionService.subscribeToAllInspections((data) => {
-        setInspections(data);
-      })
-      : inspectionService.subscribeToInspections(currentUser.id, (data) => {
-        setInspections(data);
-      });
+    return () => { active = false; unsubscribe(); };
+  }, [authReady, currentUser?.id, currentUser?.role, setInspections]);
 
-    return () => unsubscribeInspections();
-  }, [currentUser?.id, currentUser?.role, setInspections]);
+  if (!authReady || (currentUser && records === 'loading')) {
+    return <p role="status" className="p-10 text-center font-semibold">Loading TexInspect…</p>;
+  }
 
-  return <>{children}</>;
+  return (
+    <>
+      {currentUser && records === 'error' && (
+        <p role="alert" className="bg-amber-50 p-4 pt-20 text-center">Unable to load the latest reports. Check your connection and refresh when your work is saved.</p>
+      )}
+      {children}
+    </>
+  );
 }

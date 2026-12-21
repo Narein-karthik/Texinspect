@@ -12,16 +12,7 @@ import { useInspectionWorkflow } from '../features/inspections/useInspectionWork
 
 export const InspectionDetail = () => {
   const workflow = useInspectionWorkflow();
-  const { inspection, activeRoll, showAddRoll, showAddDefect, setShowAddDefect, completeInspection } = workflow;
-
-  if (!inspection) {
-    return (
-      <div className="p-8 text-center uppercase font-black text-gray-400">
-        Registry Error: 404
-      </div>
-    );
-  }
-
+  const { activeRoll, showAddRoll, showAddDefect, setShowAddDefect, completeInspection } = workflow;
 
   return (
     <div className="space-y-6 animate-in pb-40 pt-20">
@@ -67,36 +58,37 @@ export const InspectionDetail = () => {
       </div>
 
       {/* ADD ROLL MODAL */}
-      <AnimatePresence>
-        {showAddRoll && (
-          <AddRollDialog
-            setShowAddRoll={workflow.setShowAddRoll}
-            addRoll={workflow.addRoll}
-            isWeightPrimary={workflow.isWeightPrimary}
-            usesAutomaticRollMeasure={workflow.usesAutomaticRollMeasure}
-            addRollDraft={workflow.addRollDraft}
-            updateAddRollMeasure={workflow.updateAddRollMeasure}
-          />
-        )}
-      </AnimatePresence>
+      {showAddRoll && (
+        <AddRollDialog
+          setShowAddRoll={workflow.setShowAddRoll}
+          addRoll={workflow.addRoll}
+          isWeightPrimary={workflow.isWeightPrimary}
+          usesAutomaticRollMeasure={workflow.usesAutomaticRollMeasure}
+          addRollDraft={workflow.addRollDraft}
+          setAddRollDraft={workflow.setAddRollDraft}
+          rollMemoryOnly={workflow.rollMemoryOnly}
+          updateAddRollMeasure={workflow.updateAddRollMeasure}
+        />
+      )}
 
       {/* ADD DEFECT MODAL */}
-      <AnimatePresence>
-        {showAddDefect && (
-          <AddDefectDialog
-            inspection={workflow.inspection}
-            showAddDefect={workflow.showAddDefect}
-            setShowAddDefect={workflow.setShowAddDefect}
-            addDefect={workflow.addDefect}
-            photoEvidenceEnabled={workflow.photoEvidenceEnabled}
-            handlePhotoEvidenceToggle={workflow.handlePhotoEvidenceToggle}
-            defectPhoto={workflow.defectPhoto}
-            setDefectPhoto={workflow.setDefectPhoto}
-            defectComment={workflow.defectComment}
-            setDefectComment={workflow.setDefectComment}
-          />
-        )}
-      </AnimatePresence>
+      {showAddDefect && (
+        <AddDefectDialog
+          inspection={workflow.inspection}
+          showAddDefect={workflow.showAddDefect}
+          defect={workflow.defect}
+          setDefect={workflow.setDefect}
+          defectMemoryOnly={workflow.defectMemoryOnly}
+          setShowAddDefect={workflow.setShowAddDefect}
+          addDefect={workflow.addDefect}
+          photoEvidenceEnabled={workflow.photoEvidenceEnabled}
+          handlePhotoEvidenceToggle={workflow.handlePhotoEvidenceToggle}
+          defectPhoto={workflow.defectPhoto}
+          setDefectPhoto={workflow.setDefectPhoto}
+          defectComment={workflow.defectComment}
+          setDefectComment={workflow.setDefectComment}
+        />
+      )}
     </div>
   );
 };

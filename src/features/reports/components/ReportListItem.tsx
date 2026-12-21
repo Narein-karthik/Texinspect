@@ -11,7 +11,7 @@ export function ReportListItem({ currentUser, navigate, setReportToDelete, inspe
     >
       <button
         type="button"
-        onClick={() => navigate(`/reports/${inspection.id}`)}
+        onClick={() => navigate(`/reports/${inspection.id}`, { state: { from: '/reports' } })}
         className="min-w-0 flex flex-1 items-center justify-between gap-4 text-left"
       >
         <div className="min-w-0">

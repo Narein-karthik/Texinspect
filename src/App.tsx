@@ -1,5 +1,6 @@
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 
+import { useStore } from './store';
 import { Layout } from './components/layout/Layout';
 
 import { CreateInspection } from './pages/CreateInspection';
@@ -11,9 +12,26 @@ import { ReportsView } from './pages/ReportsView';
 
 import { AnimatePresence, motion } from 'motion/react';
 
+function RecordPage({ report = false }: { report?: boolean }) {
+  const { id } = useParams();
+  const user = useStore(state => state.currentUser);
+  const record = useStore(state => state.inspections.find(item => item.id === id));
+  if (user.role === 'ADMIN' && !report) return <Navigate to={`/reports/${id}`} replace />;
+  if (!record || (user.role !== 'ADMIN' && user.id !== record.inspectorId)) {
+    return (
+      <div className="p-8 text-center">
+        <p role="alert" className="mb-4 font-semibold">This inspection is unavailable.</p>
+        <Link to="/reports" replace className="font-bold text-blue-700">Back to Reports</Link>
+      </div>
+    );
+  }
+  return report ? <ReportView /> : <InspectionDetail />;
+}
+
 function AppRoutes() {
 
   const location = useLocation();
+  const role = useStore(state => state.currentUser?.role);
 
   return (
 
@@ -48,7 +66,7 @@ function AppRoutes() {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.2 }}
             >
-              <CreateInspection />
+              {role === 'INSPECTOR' ? <CreateInspection /> : <Navigate to="/" replace />}
             </motion.div>
           }
         />
@@ -86,7 +104,7 @@ function AppRoutes() {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.2 }}
             >
-              <InspectionDetail />
+              <RecordPage />
             </motion.div>
           }
         />
@@ -102,11 +120,12 @@ function AppRoutes() {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.2 }}
             >
-              <ReportView />
+              <RecordPage report />
             </motion.div>
           }
         />
 
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
     </AnimatePresence>

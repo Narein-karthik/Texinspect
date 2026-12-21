@@ -3,10 +3,10 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { useDisplayMode } from '../../hooks/useDisplayMode';
-import { useOnlineStatus } from '../../hooks/useOnlineStatus';
-import { usePullToRefresh } from '../../hooks/usePullToRefresh';
+import { usePageScroll } from '../../hooks/usePageScroll';
+import { canPullToRefresh, usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { LoginPage } from '../../pages/LoginPage';
 import { PublicSite } from '../../pages/PublicSite';
 import { useStore } from '../../store';
@@ -18,18 +18,21 @@ import { getNavigationItems } from './navigation';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
-  const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const location = useLocation();
 
   const currentUser = useStore((state) => state.currentUser);
   const { displayMode, changeDisplayMode } = useDisplayMode();
 
-  const isOnline = useOnlineStatus();
-
-  const { pullDistance, isRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd } = usePullToRefresh();
+  const { pathname, state } = location;
+  usePageScroll(currentUser?.id, pathname, navigationType);
+  const pending = useStore(store => store.inspections.some(item => item.syncStatus !== 'SYNCED'));
+  const canRefresh = !!currentUser && canPullToRefresh(pathname, state?.panel, pending);
+  const { pullDistance, isRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel } = usePullToRefresh(canRefresh);
 
   if (!currentUser) {
-    return location.pathname === '/login' ? <LoginPage /> : <PublicSite />;
+    // Sign in at the requested URL so a shared report link survives authentication.
+    return pathname === '/' || pathname === '/contact' ? <PublicSite /> : <LoginPage />;
   }
 
   const navItems = getNavigationItems(currentUser.role);
@@ -45,7 +48,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
     >
 
       <StatusBar displayMode={displayMode} />
@@ -72,9 +75,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </span>
       </div>
 
-      <motion.main
-        layout
-        transition={{ layout: { duration: 0.28, ease: 'easeOut' } }}
+      <main
         className={cn(
           'mx-auto p-4 pt-20 animate-in transition-transform duration-150',
           isDesktopMode
@@ -91,7 +92,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <AppHeader currentUser={currentUser} isDesktopMode={isDesktopMode} showNavigation={showNavigation} navItems={navItems} changeDisplayMode={changeDisplayMode} />
 
         <motion.div
-          key={`${displayMode}-${location.pathname}`}
+          key={`${currentUser.id}-${currentUser.role}-${pathname}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: 'easeOut' }}
@@ -99,7 +100,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           {children}
         </motion.div>
 
-      </motion.main>
+      </main>
 
       {/* Bottom Navigation */}
       {!isDesktopMode && showNavigation && (

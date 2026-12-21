@@ -124,6 +124,7 @@ export interface ActivityLog {
 export interface Inspection {
   id: string;
   version: number;
+  updatedAt?: string;
   certificateRef?: string;
   referenceNumber?: string;
   customerName: string;

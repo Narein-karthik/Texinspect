@@ -23,6 +23,7 @@
 
   #root {
     @apply h-full overflow-y-auto;
+    overscroll-behavior-y: none;
     -webkit-overflow-scrolling: touch;
   }
 }

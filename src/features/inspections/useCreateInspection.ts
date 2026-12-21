@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useTabState } from '../../hooks/useTabState';
 import { useStore } from '../../store';
 import { DetailedResultStatus, FabricConstruction, Inspection } from '../../types';
 import { generateCertificateRef } from '../../utils/certificate';
@@ -9,9 +10,11 @@ export function useCreateInspection() {
   const navigate = useNavigate();
   const addInspection = useStore((state) => state.addInspection);
   const currentUser = useStore((state) => state.currentUser);
-  const [step, setStep] = useState(1);
-
-  const [formData, setFormData] = useState<Partial<Inspection>>({
+  const { state } = useLocation();
+  const [draft, writeDraft, memoryOnly] = useTabState<Partial<Inspection> | null>('new-inspection', null);
+  const step: number = draft ? state?.wizardStep ?? 1 : 1;
+  const pending = React.useRef<Inspection | null>(null);
+  const [initial] = useState<Partial<Inspection>>(() => ({
     customerName: '',
     supplierName: '',
     orderNumber: '',
@@ -31,7 +34,10 @@ export function useCreateInspection() {
     totalPoints: 0,
     pointsPer100Yds: 0,
     isPass: true,
-  });
+  }));
+  const formData = draft ?? initial;
+  const setFormData = (update: (previous: Partial<Inspection>) => Partial<Inspection>) =>
+    writeDraft(previous => update(previous ?? initial));
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -116,10 +122,33 @@ export function useCreateInspection() {
     }));
   };
 
-  const handleNext = () => setStep((s) => s + 1);
-  const handleBack = () => setStep((s) => s - 1);
+  const handleNext = () => {
+    if (step >= 5 || !formData.customerName?.trim()) return;
+    navigate('/new', { state: { ...state, wizardStep: step + 1 } });
+  };
+  const handleBack = () => {
+    if (step > 1 || state?.from) navigate(-1);
+    else navigate('/', { replace: true });
+  };
+  const discard = () => {
+    if (!window.confirm('Discard this unfinished inspection setup?')) return;
+    writeDraft(null);
+    handleBack();
+  };
+
+  // Unwind the wizard before replacing its first entry. Back from the new
+  // inspection should return to the starting page, never a completed form.
+  React.useLayoutEffect(() => {
+    if (step !== 1 || !pending.current) return;
+    const record = pending.current;
+    pending.current = null;
+    addInspection(record);
+    writeDraft(null);
+    navigate(`/inspection/${record.id}`, { replace: true, state: { from: state?.from } });
+  }, [step, addInspection, navigate, state, writeDraft]);
 
   const handleSave = () => {
+    if (pending.current || step !== 5 || !formData.customerName?.trim()) return;
     const id = crypto.randomUUID();
     const inspectionDate = formData.inspectionDate || new Date().toISOString();
     const newInspection = {
@@ -136,8 +165,8 @@ export function useCreateInspection() {
         formData.fabricConstruction
       ),
     } as Inspection;
-    addInspection(newInspection);
-    navigate(`/inspection/${id}`);
+    pending.current = newInspection;
+    navigate(1 - step);
   };
 
   const steps = [
@@ -149,7 +178,9 @@ export function useCreateInspection() {
   ];
 
   return {
-    navigate,
+    discard,
+    memoryOnly,
+    hasDraft: !!draft,
     step,
     formData,
     handleInputChange,
