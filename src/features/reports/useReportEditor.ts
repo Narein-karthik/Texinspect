@@ -4,7 +4,7 @@ import { usePanel } from '../../hooks/usePanel';
 import { useTabState } from '../../hooks/useTabState';
 import { useStore } from '../../store';
 import { Inspection } from '../../types';
-import { compressEvidenceImage, prepareRepresentativeImage } from '../../utils/evidenceImage';
+import { compressEvidenceImage, photoErrorMessage, prepareRepresentativeImage } from '../../utils/evidenceImage';
 import { calculateRollLengthMeters, calculateRollWeightKg } from '../../utils/inspectionCalculations';
 import { buildReportEdits } from './reportEdits';
 
@@ -174,13 +174,10 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     try {
       const photoUrl = await prepare(file);
       if (request === imageRequest.current) apply(photoUrl);
-    } catch {
+    } catch (error) {
       if (request === imageRequest.current) {
-        if (prepare === compressEvidenceImage) {
-          setSaveError('Unable to load the defect photo. Please try again.');
-        } else {
-          setImageError('Unable to load this photo. Please retry with a JPG, PNG or WebP image.');
-        }
+        if (prepare === compressEvidenceImage) setSaveError(photoErrorMessage(error));
+        else setImageError(photoErrorMessage(error));
       }
     } finally {
       if (request === imageRequest.current) {
