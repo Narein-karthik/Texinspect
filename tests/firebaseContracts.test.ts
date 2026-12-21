@@ -84,3 +84,29 @@ test('account resolution preserves signup, admin rejection and role selection', 
     globalThis.window = oldWindow;
   }
 });
+
+test('account lookup reports permission and transient failures without creating accounts', async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldWindow = globalThis.window;
+  const values = new Map<string, string>([['tex-inspect-login-mode', 'SIGN_IN']]);
+  const writes: any[][] = [];
+  let lookupError: any = { code: 'permission-denied' };
+  try {
+    globalThis.localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) } as unknown as Storage;
+    globalThis.window = { dispatchEvent: () => true } as unknown as Window & typeof globalThis;
+    const { resolveUser, AccountLookupError } = await isolatedService('src/services/firebase/accountService.ts', {
+      db: {}, auth: { signOut: async () => {} },
+      doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
+      getDoc: async () => { throw lookupError; }, setDoc: async (...args: any[]) => { writes.push(args); },
+    });
+    await assert.rejects(resolveUser({ uid: 'user-1', displayName: null, email: 'x@example.test', photoURL: null }), AccountLookupError);
+    assert.match(values.get('tex-inspect-login-error')!, /access was denied/);
+    lookupError = { code: 'unavailable' };
+    await assert.rejects(resolveUser({ uid: 'user-1', displayName: null, email: 'x@example.test', photoURL: null }), AccountLookupError);
+    assert.match(values.get('tex-inspect-login-error')!, /temporarily unavailable/);
+    assert.equal(writes.length, 0);
+  } finally {
+    globalThis.localStorage = oldStorage;
+    globalThis.window = oldWindow;
+  }
+});
