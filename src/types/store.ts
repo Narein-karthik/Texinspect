@@ -20,7 +20,7 @@ export interface InspectionStore {
   setInspections: (inspections: Inspection[]) => void;
   setPhotoEvidenceEnabled: (enabled: boolean) => void;
   addInspection: (inspection: Inspection) => void;
-  updateInspection: (id: string, updates: Partial<Inspection>) => void;
+  updateInspection: (id: string, updates: Partial<Inspection>, options?: { requireRemote?: boolean }) => Promise<void>;
   deleteInspection: (id: string) => Promise<void>;
   addToSyncQueue: (item: SyncQueueItem) => void;
   removeFromSyncQueue: (id: string) => void;

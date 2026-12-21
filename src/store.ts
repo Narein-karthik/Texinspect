@@ -44,7 +44,21 @@ export const useStore = create<InspectionStore>()(
           }
         }
       },
-      updateInspection: async (id, updates) => {
+      updateInspection: async (id, updates, options) => {
+        if (options?.requireRemote) {
+          const current = getStore().inspections.find((inspection) => inspection.id === id);
+          if (!current) throw new Error('Inspection not found.');
+          if (!navigator.onLine) throw new Error('Internet connection required to upload the image.');
+
+          await inspectionService.saveInspection({ ...current, ...updates });
+          set((state) => ({
+            inspections: state.inspections.map((inspection) =>
+              inspection.id === id ? { ...inspection, ...updates } : inspection
+            ),
+          }));
+          return;
+        }
+
         set((state) => ({
           inspections: state.inspections.map((i) =>
             i.id === id ? { ...i, ...updates } : i
