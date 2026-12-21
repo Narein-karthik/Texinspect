@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../../store';
 import { Inspection } from '../../types';
-import { compressEvidenceImage } from '../../utils/evidenceImage';
+import { compressEvidenceImage, prepareRepresentativeImage } from '../../utils/evidenceImage';
 import { calculateRollLengthMeters, calculateRollWeightKg } from '../../utils/inspectionCalculations';
 import { buildReportEdits } from './reportEdits';
 
@@ -12,6 +12,11 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
   const updateInspection = useStore(state => state.updateInspection);
   const [editDraft, setEditDraft] = React.useState<Inspection | null>(null);
   const [isSavingEdit, setIsSavingEdit] = React.useState(false);
+  const [isProcessingImage, setIsProcessingImage] = React.useState(false);
+  const [imageError, setImageError] = React.useState('');
+  const [saveError, setSaveError] = React.useState('');
+  const imageRequest = React.useRef(0);
+  const imagePending = React.useRef(false);
   const autoOpenedEditorRef = React.useRef(false);
   React.useEffect(() => {
     if (
@@ -28,6 +33,16 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
 
   const openReportEditor = () => {
     setEditDraft(JSON.parse(JSON.stringify(inspection)) as Inspection);
+  };
+
+  const closeReportEditor = () => {
+    if (isSavingEdit) return;
+    imageRequest.current++;
+    imagePending.current = false;
+    setIsProcessingImage(false);
+    setImageError('');
+    setSaveError('');
+    setEditDraft(null);
   };
 
   const updateDraftField = <K extends keyof Inspection>(
@@ -145,28 +160,29 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
       });
   };
 
-  const replaceRepresentativeFabricImage = (file?: File) => {
+  const replaceRepresentativeFabricImage = async (file?: File) => {
     if (!file) return;
+    const request = ++imageRequest.current;
+    imagePending.current = true;
+    setIsProcessingImage(true);
+    setImageError('');
+    setSaveError('');
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const image = new Image();
-      image.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxWidth = 1000;
-        const scale = Math.min(1, maxWidth / image.width);
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-
-        const context = canvas.getContext('2d');
-        if (!context) return;
-
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        updateDraftField('representativeFabricImageUrl', canvas.toDataURL('image/jpeg', 0.7));
-      };
-      image.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const photoUrl = await prepareRepresentativeImage(file);
+      if (request === imageRequest.current) {
+        updateDraftField('representativeFabricImageUrl', photoUrl);
+      }
+    } catch {
+      if (request === imageRequest.current) {
+        setImageError('Unable to load this photo. Please retry with a JPG, PNG or WebP image.');
+      }
+    } finally {
+      if (request === imageRequest.current) {
+        imagePending.current = false;
+        setIsProcessingImage(false);
+      }
+    }
   };
 
   const updateDraftQuantity = (
@@ -183,14 +199,19 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
   };
 
   const saveReportEdits = async () => {
-    if (!id || !editDraft || !canEditReport) return;
+    if (!id || !editDraft || !canEditReport || isSavingEdit || imagePending.current) return;
 
     setIsSavingEdit(true);
+    setSaveError('');
 
     try {
-      await Promise.resolve(updateInspection(id, buildReportEdits(editDraft, inspection)));
+      const imageChanged = editDraft.representativeFabricImageUrl !== inspection?.representativeFabricImageUrl;
+      await updateInspection(id, buildReportEdits(editDraft, inspection), { requireRemote: imageChanged });
 
+      setImageError('');
       setEditDraft(null);
+    } catch {
+      setSaveError('Unable to save the report. Your changes are still open. Check your internet connection and try again.');
     } finally {
       setIsSavingEdit(false);
     }
@@ -200,7 +221,11 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     editDraft,
     setEditDraft,
     isSavingEdit,
+    isProcessingImage,
+    imageError,
+    saveError,
     openReportEditor,
+    closeReportEditor,
     updateDraftField,
     updateDraftRoll,
     updateDraftDefect,

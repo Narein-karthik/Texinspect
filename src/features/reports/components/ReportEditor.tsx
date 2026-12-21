@@ -15,6 +15,10 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
     editDraft,
     setEditDraft,
     isSavingEdit,
+    isProcessingImage,
+    imageError,
+    saveError,
+    closeReportEditor,
     updateDraftField,
     updateDraftRoll,
     updateDraftDefect,
@@ -31,7 +35,7 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        onClick={() => setEditDraft(null)}
+        onClick={closeReportEditor}
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
       />
 
@@ -57,7 +61,8 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
 
           <button
             type="button"
-            onClick={() => setEditDraft(null)}
+            onClick={closeReportEditor}
+            disabled={isSavingEdit}
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-gray-500"
             aria-label="Close report editor"
           >
@@ -72,7 +77,13 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
             <ReportConstructionFields editDraft={editDraft} setEditDraft={setEditDraft} />
           )}
 
-          <ReportImageField editDraft={editDraft} replaceRepresentativeFabricImage={replaceRepresentativeFabricImage} />
+          <ReportImageField
+            editDraft={editDraft}
+            replaceRepresentativeFabricImage={replaceRepresentativeFabricImage}
+            isProcessingImage={isProcessingImage}
+            isSavingEdit={isSavingEdit}
+            imageError={imageError}
+          />
 
           <ReportQuantityFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftQuantity={updateDraftQuantity} />
 
@@ -89,10 +100,12 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
           ))}
         </div>
 
+        {saveError && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{saveError}</p>}
         <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">
           <button
             type="button"
-            onClick={() => setEditDraft(null)}
+            onClick={closeReportEditor}
+            disabled={isSavingEdit}
             className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-black uppercase text-gray-500"
           >
             Cancel
@@ -100,11 +113,11 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
 
           <button
             type="submit"
-            disabled={isSavingEdit}
+            disabled={isSavingEdit || isProcessingImage}
             className="flex-[2] rounded-2xl bg-blue-600 py-3 text-xs font-black uppercase text-white shadow-lg shadow-blue-200 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Save size={17} />
-            {isSavingEdit ? 'Saving...' : 'Save Changes'}
+            {isSavingEdit ? 'Saving...' : isProcessingImage ? 'Preparing Image...' : 'Save Changes'}
           </button>
         </footer>
       </motion.form>
