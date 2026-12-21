@@ -202,10 +202,15 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
                     type="file"
                     accept="image/*"
                     className="sr-only"
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = '';
-                      void replaceDraftDefectPhoto(roll.id, defect.id, file);
+                    onChange={async (event) => {
+                      const input = event.currentTarget;
+                      const file = input.files?.[0];
+                      if (!file) return;
+                      try {
+                        await replaceDraftDefectPhoto(roll.id, defect.id, file);
+                      } finally {
+                        input.value = '';
+                      }
                     }}
                   />
                 </label>

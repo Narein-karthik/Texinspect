@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { prepareRepresentativeImage } from '../src/utils/evidenceImage';
+import { photoErrorMessage, prepareRepresentativeImage } from '../src/utils/evidenceImage';
 
 test('representative photo processing resizes portrait images, limits output size and reports failures', async () => {
   const previousWindow = globalThis.window;
@@ -70,5 +70,91 @@ test('representative photo processing resizes portrait images, limits output siz
     globalThis.Image = previousImage;
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
+  }
+});
+
+test('a phone screenshot can be read directly and encoded without object URLs or toDataURL', async () => {
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    createImageBitmap: globalThis.createImageBitmap,
+    FileReader: globalThis.FileReader,
+  };
+  const source = new File(['screenshot'], 'screen.jpg', { type: 'image/jpeg' });
+  let released = false;
+  const bitmap = { width: 1080, height: 2400, close() { released = true; } };
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ({
+      fillRect() {},
+      drawImage(image: unknown) { assert.equal(image, bitmap); },
+    }),
+    toDataURL: () => 'data:,',
+    toBlob: (callback: BlobCallback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' })),
+  };
+  try {
+    Object.assign(globalThis, {
+      window: { setTimeout, clearTimeout },
+      document: { createElement: () => canvas },
+      createImageBitmap: async (file: File) => {
+        assert.equal(file, source);
+        return bitmap;
+      },
+      FileReader: class {
+        result = 'data:image/jpeg;base64,anBlZw==';
+        onloadend: () => void;
+        readAsDataURL() { queueMicrotask(() => this.onloadend()); }
+      },
+    });
+    assert.equal(await prepareRepresentativeImage(source), 'data:image/jpeg;base64,anBlZw==');
+    assert.deepEqual([canvas.width, canvas.height], [450, 1000]);
+    assert.ok(released);
+  } finally {
+    Object.assign(globalThis, previous);
+  }
+});
+
+test('file reader fallback recovers JPG bytes with a generic type and distinguishes unavailable files', async () => {
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    createImageBitmap: globalThis.createImageBitmap,
+    FileReader: globalThis.FileReader,
+    Image: globalThis.Image,
+  };
+  let readable = true;
+  let imageSource = '';
+  const file = new File(['test'], 'shot.jpg', { type: 'application/octet-stream' });
+  try {
+    Object.assign(globalThis, {
+      window: { setTimeout, clearTimeout },
+      createImageBitmap: async () => { throw new Error('provider failure'); },
+      FileReader: class {
+        result = readable ? 'data:application/octet-stream;base64,/9j/AA==' : null;
+        onloadend: () => void;
+        readAsDataURL() { queueMicrotask(() => this.onloadend()); }
+      },
+      Image: class {
+        naturalWidth = 720;
+        naturalHeight = 1440;
+        onload: () => void;
+        set src(value: string) {
+          imageSource = value;
+          queueMicrotask(() => this.onload());
+        }
+      },
+      document: { createElement: () => ({
+        getContext: () => ({ fillRect() {}, drawImage() {} }),
+        toDataURL: () => 'data:image/jpeg;base64,/9j/AA==',
+      }) },
+    });
+    await prepareRepresentativeImage(file);
+    assert.equal(imageSource, 'data:image/jpeg;base64,/9j/AA==');
+    readable = false;
+    await assert.rejects(prepareRepresentativeImage(file), /Could not read the file/);
+    assert.doesNotMatch(photoErrorMessage(new Error('private_filename.jpg')), /private_filename/);
+  } finally {
+    Object.assign(globalThis, previous);
   }
 });

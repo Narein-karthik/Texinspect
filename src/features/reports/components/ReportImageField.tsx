@@ -6,6 +6,10 @@ import type { ReportEditorState } from '../useReportEditor';
 
 export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, isProcessingImage, imageError, isSavingEdit }: Pick<ReportEditorState, 'editDraft' | 'replaceRepresentativeFabricImage' | 'isProcessingImage' | 'imageError' | 'isSavingEdit'>) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const requiredDetails = [
+    !editDraft.customerName?.trim() && 'Customer',
+    !editDraft.orderNumber?.trim() && 'Order Number',
+  ].filter(Boolean).join(' and ');
 
   return (
     <section className="space-y-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-5">
@@ -34,16 +38,27 @@ export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, 
           accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif"
           className="hidden"
           aria-label="Choose representative fabric image"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            void replaceRepresentativeFabricImage(file);
+          onChange={async (event) => {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            // Keep the picker file available until decoding has finished.
+            try {
+              await replaceRepresentativeFabricImage(file);
+            } finally {
+              input.value = '';
+            }
           }}
         />
       </div>
 
       {isProcessingImage && <p role="status" className="text-xs font-bold text-gray-600">Preparing your photo for the report...</p>}
       {imageError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{imageError} {editDraft.representativeFabricImageUrl ? 'Your previous photo is still selected.' : 'No new photo was added.'}</p>}
+      {editDraft.representativeFabricImageUrl && requiredDetails && !isProcessingImage && !imageError && (
+        <p role="status" className="text-xs font-semibold text-amber-800">
+          Photo ready. Enter {requiredDetails} above, then tap Save Changes.
+        </p>
+      )}
 
       {editDraft.representativeFabricImageUrl ? (
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
