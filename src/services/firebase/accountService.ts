@@ -31,19 +31,22 @@ export async function resolveUser(firebaseUser: NonNullable<typeof auth.currentU
     snapshot = await getDoc(userRef);
   } catch (error) {
     const code = (error as { code?: string })?.code;
-    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    if (typeof window !== 'undefined' && window.location?.hostname === 'localhost') {
       console.warn('Firestore account lookup failed', { code });
     }
     const message = code === 'permission-denied'
       ? 'Could not verify this account because Firestore access was denied. Contact an administrator.'
       : 'Could not verify this account because the service is temporarily unavailable. Check your connection and try again.';
     setLoginError(message);
+    // End the failed authentication session so retrying the same Google account
+    // triggers a fresh account lookup.
+    await auth.signOut();
     throw new AccountLookupError(message);
   }
   const existingUser = snapshot.exists() ? (snapshot.data() as User) : null;
 
   if (!existingUser && loginMode === 'SIGN_IN') {
-    setLoginError('No account found for this Google login. Please use first-time signup.');
+    setLoginError('No account found for this Google login. If you already have an account, select the same Google email you used to register. If the issue persists, contact an administrator.');
     await auth.signOut();
     throw new AdminAccessDeniedError();
   }
