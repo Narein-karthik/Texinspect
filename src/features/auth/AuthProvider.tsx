@@ -4,7 +4,7 @@ import { auth } from '../../services/firebase/client';
 import { inspectionService } from '../../services/firebase/inspectionService';
 import { useStore } from '../../store';
 
-import { AdminAccessDeniedError, resolveUser } from '../../services/firebase/accountService';
+import { AccountLookupError, AdminAccessDeniedError, resolveUser } from '../../services/firebase/accountService';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setCurrentUser = useStore((state) => state.setCurrentUser);
@@ -12,24 +12,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const currentUser = useStore((state) => state.currentUser);
 
   useEffect(() => {
+    let generation = 0;
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      const currentGeneration = ++generation;
       if (firebaseUser) {
         resolveUser(firebaseUser)
-          .then(setCurrentUser)
+          .then((user) => {
+            if (currentGeneration === generation) setCurrentUser(user);
+          })
           .catch((error) => {
+            if (currentGeneration !== generation) return;
             if (error instanceof AdminAccessDeniedError) {
               setCurrentUser(null);
               setInspections([]);
               return;
             }
-
-            console.error('Unable to resolve user profile', error);
-            setCurrentUser({
-              id: firebaseUser.uid,
-              name: firebaseUser.displayName || 'Inspector',
-              role: 'INSPECTOR',
-              factoryId: 'factory-1'
-            });
+            if (!(error instanceof AccountLookupError)) console.error('Unable to resolve user profile', error);
+            setCurrentUser(null);
+            setInspections([]);
           });
       } else {
         setCurrentUser(null);
@@ -37,7 +37,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    return () => unsubscribeAuth();
+    return () => {
+      generation++;
+      unsubscribeAuth();
+    };
   }, [setCurrentUser, setInspections]);
 
   useEffect(() => {
