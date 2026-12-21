@@ -4,7 +4,6 @@ import {
   Save,
   X
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import type { ReportEditorState } from '../useReportEditor';
 import { ReportConstructionFields } from './ReportConstructionFields';
 import { ReportDetailsFields } from './ReportDetailsFields';
@@ -42,16 +41,13 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
   }, [scrollPosition]);
 
   return (
-    <Modal label="Edit Report" onDismiss={closeReportEditor} className="p-0 sm:p-4">
-      <motion.form
-        initial={{ y: 80, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 80, opacity: 0 }}
+    <Modal label="Edit Report" onDismiss={closeReportEditor} className="overflow-clip p-0 sm:p-4">
+      <form
         onSubmit={(event) => {
           event.preventDefault();
           void saveReportEdits();
         }}
-        className="relative flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-[#F8F9FA] shadow-2xl sm:rounded-3xl"
+        className="relative grid h-[94vh] max-h-full w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-clip supports-[height:100dvh]:h-[94dvh] rounded-t-3xl bg-[#F8F9FA] shadow-2xl sm:rounded-3xl"
       >
         <header className="flex items-center justify-between border-b border-gray-200 bg-white px-5 py-4">
           <div>
@@ -74,7 +70,8 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
           </button>
         </header>
 
-        <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        {/* Only the fields should scroll when focus returns from the photo picker. */}
+        <div ref={viewport} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4 [overflow-anchor:none] sm:p-5">
           <fieldset disabled={isSavingEdit || isProcessingImage || staleDraft} className="min-w-0 space-y-5">
             <ReportDetailsFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftField={updateDraftField} />
 
@@ -106,28 +103,30 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
           </fieldset>
         </div>
 
-        {staleDraft && !isSavingEdit && <p role="alert" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">This report changed since you started editing. Review your draft and discard it to load the latest report.</p>}
-        {saveError && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{saveError}</p>}
-        <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">
-          <button
-            type="button"
-            onClick={discardChanges}
-            disabled={isSavingEdit}
-            className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-black uppercase text-gray-500"
-          >
-            {hasDraft ? 'Discard' : 'Cancel'}
-          </button>
+        <div>
+          {staleDraft && !isSavingEdit && <p role="alert" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">This report changed since you started editing. Review your draft and discard it to load the latest report.</p>}
+          {saveError && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{saveError}</p>}
+          <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">
+            <button
+              type="button"
+              onClick={discardChanges}
+              disabled={isSavingEdit}
+              className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-black uppercase text-gray-500"
+            >
+              {hasDraft ? 'Discard' : 'Cancel'}
+            </button>
 
-          <button
-            type="submit"
-            disabled={isSavingEdit || isProcessingImage || staleDraft}
-            className="flex-[2] rounded-2xl bg-blue-600 py-3 text-xs font-black uppercase text-white shadow-lg shadow-blue-200 disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            <Save size={17} />
-            {isSavingEdit ? 'Saving...' : isProcessingImage ? 'Preparing Image...' : 'Save Changes'}
-          </button>
-        </footer>
-      </motion.form>
+            <button
+              type="submit"
+              disabled={isSavingEdit || isProcessingImage || staleDraft}
+              className="flex-[2] rounded-2xl bg-blue-600 py-3 text-xs font-black uppercase text-white shadow-lg shadow-blue-200 disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              <Save size={17} />
+              {isSavingEdit ? 'Saving...' : isProcessingImage ? 'Preparing Image...' : 'Save Changes'}
+            </button>
+          </footer>
+        </div>
+      </form>
     </Modal>
   );
 }
