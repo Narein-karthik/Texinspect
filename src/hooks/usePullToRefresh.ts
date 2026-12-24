@@ -32,7 +32,7 @@ export function usePullToRefresh(enabled: boolean) {
     return () => window.clearTimeout(timer);
   }, [enabled, isRefreshing]);
 
-  const atTop = () => (document.getElementById('root')?.scrollTop ?? 0) <= 0;
+  const atTop = () => window.scrollY <= 0;
   const handleTouchStart = (event: TouchEvent) => {
     resetGesture();
     if (!enabled || !navigator.onLine || isRefreshing || event.touches.length !== 1 || !atTop()) return;

@@ -14,7 +14,7 @@ export const CreateInspection = () => {
   const { discard, hasDraft, memoryOnly, step, steps, handleBack, handleNext, handleSave, formData } = form;
 
   useLayoutEffect(() => {
-    document.getElementById('root')?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }, [step]);
 
   return (
@@ -44,7 +44,7 @@ export const CreateInspection = () => {
       </header>
       {memoryOnly && <p role="alert" className="text-sm text-amber-800">Keep this tab open. This draft cannot be restored after a refresh.</p>}
 
-      <div key={step} className="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain p-6 shadow-2xl">
+      <div key={step} className="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl">
         {step === 1 && (
           <OrderInfoStep key="step1" formData={form.formData} handleInputChange={form.handleInputChange} />
         )}
