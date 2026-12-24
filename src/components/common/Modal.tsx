@@ -9,14 +9,8 @@ export function Modal({ label, onDismiss, children, className = '' }: {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
-    const root = document.getElementById('root');
-    const overflow = root?.style.overflowY;
-    if (root) root.style.overflowY = 'hidden';
     dialog.showModal();
-    return () => {
-      dialog.close();
-      if (root) root.style.overflowY = overflow ?? '';
-    };
+    return () => dialog.close();
   }, []);
 
   return (
