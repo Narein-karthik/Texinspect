@@ -1,3 +1,4 @@
+import { EvidenceImage } from '../../../components/common/EvidenceImage';
 import {
   ImagePlus
 } from 'lucide-react';
@@ -46,7 +47,7 @@ export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, 
         <input
           ref={inputRef}
           type="file"
-          accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif"
+          accept="image/*"
           className="hidden"
           aria-label="Choose representative fabric image"
           onChange={async (event) => {
@@ -75,7 +76,7 @@ export function ReportImageField({ editDraft, replaceRepresentativeFabricImage, 
 
         {editDraft.representativeFabricImageUrl ? (
           <div className="h-44 max-h-[30dvh] overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-            <img
+            <EvidenceImage
               src={editDraft.representativeFabricImageUrl}
               alt="Representative fabric preview"
               className="h-full w-full object-contain"

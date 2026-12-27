@@ -1,4 +1,9 @@
 export async function printReport(reportElement: HTMLDivElement) {
+  if (reportElement.querySelector('[data-photo-pending]') ||
+      Array.from(reportElement.querySelectorAll('img')).some(img => !img.complete || !img.naturalWidth)) {
+    window.alert('Wait for the report images to load or retry missing photos before printing.');
+    return;
+  }
   await document.fonts.ready;
   const printWindow = window.open('', '_blank', 'width=900,height=1200');
 

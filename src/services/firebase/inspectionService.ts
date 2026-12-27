@@ -1,3 +1,5 @@
+import { cloudPhotos, storeNewPhotos } from './photoStorage';
+import { fitReportPhotos } from '../../utils/reportPhotos';
 import {
   collection,
   deleteDoc,
@@ -85,10 +87,12 @@ export const inspectionService = {
 
     try {
 
-      // CLEAN undefined values before saving
+      // Upload outside the transaction so transaction retries never duplicate files.
+      const prepared = expected && cloudPhotos ? await storeNewPhotos(inspection, expected) : inspection;
+      const bounded = await fitReportPhotos(prepared);
       const cleanedInspection = JSON.parse(
         JSON.stringify({
-          ...inspection,
+          ...bounded,
           certificateRef: getCertificateRef(inspection),
           fabricConstruction: getDefaultFabricConstruction(
             inspection.fabricType,

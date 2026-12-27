@@ -1,3 +1,4 @@
+import { EvidenceImage } from '../../../components/common/EvidenceImage';
 import {
   Camera
 } from 'lucide-react';
@@ -82,7 +83,7 @@ export function ActiveRoll({ activeRoll }: Pick<InspectionWorkflow, 'activeRoll'
                 </div>
 
                 {defect.photoUrl && (
-                  <img
+                  <EvidenceImage
                     src={defect.photoUrl}
                     className="w-10 h-10 rounded-xl object-cover"
                   />

@@ -1,3 +1,4 @@
+import { EvidenceImage } from '../../../components/common/EvidenceImage';
 import { format } from 'date-fns';
 import { Inspection } from '../../../types';
 import { cn } from '../../../utils/classNames';
@@ -120,7 +121,7 @@ export function ReportPageOne({ inspection, data }: { inspection: Inspection; da
           <div className="space-y-3">
             <h2 className="text-[10px] font-black uppercase tracking-[0.35em] text-gray-900">Representative Fabric Image</h2>
             <div className="aspect-[4/3] overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-              <img src={representativeImage} alt="Representative fabric" className="h-full w-full object-cover" />
+              <EvidenceImage src={representativeImage} alt="Representative fabric" className="h-full w-full object-contain" />
             </div>
           </div>
         )}

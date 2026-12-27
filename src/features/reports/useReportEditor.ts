@@ -1,3 +1,4 @@
+import { portableDraft } from '../../services/firebase/photoStorage';
 import React from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { usePanel } from '../../hooks/usePanel';
@@ -29,9 +30,15 @@ export function useReportEditor(inspection: Inspection, canEditReport: boolean) 
     }));
   };
 
-  const downloadDraft = () => {
+  const downloadDraft = async () => {
     if (!hasDraft) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(editDraft, null, 2)], { type: 'application/json' }));
+    let backup = editDraft;
+    try {
+      backup = await portableDraft(editDraft);
+    } catch {
+      setSaveError('Backup includes your local changes. Some saved photos could only be included as references.');
+    }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = `TexInspect-${id}-draft.json`;

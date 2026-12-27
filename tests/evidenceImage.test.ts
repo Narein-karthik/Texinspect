@@ -46,7 +46,7 @@ test('representative photo processing resizes portrait images, limits output siz
     };
     globalThis.document = { createElement: () => canvas } as unknown as Document;
 
-    const result = await prepareRepresentativeImage(file);
+    const result = await prepareRepresentativeImage(file, false);
     assert.ok(result.startsWith('data:image/jpeg;base64,'));
     assert.ok(result.length <= 240_000);
     assert.deepEqual(draws, [
@@ -55,13 +55,13 @@ test('representative photo processing resizes portrait images, limits output siz
     ]);
 
     decodeFailure = true;
-    await assert.rejects(prepareRepresentativeImage(file), /decode/);
+    await assert.rejects(prepareRepresentativeImage(file, false), /decode/);
     decodeFailure = false;
     canvasFailure = true;
-    await assert.rejects(prepareRepresentativeImage(file), /prepare/);
+    await assert.rejects(prepareRepresentativeImage(file, false), /prepare/);
     canvasFailure = false;
     encodingFailure = true;
-    await assert.rejects(prepareRepresentativeImage(file), /encode/);
+    await assert.rejects(prepareRepresentativeImage(file, false), /encode/);
     await assert.rejects(prepareRepresentativeImage(new File([], 'empty.jpg')), /empty/);
     assert.deepEqual(revoked, Array(4).fill('blob:test-image'));
   } finally {
@@ -107,7 +107,7 @@ test('a phone screenshot can be read directly and encoded without object URLs or
         readAsDataURL() { queueMicrotask(() => this.onloadend()); }
       },
     });
-    assert.equal(await prepareRepresentativeImage(source), 'data:image/jpeg;base64,anBlZw==');
+    assert.equal(await prepareRepresentativeImage(source, false), 'data:image/jpeg;base64,anBlZw==');
     assert.deepEqual([canvas.width, canvas.height], [450, 1000]);
     assert.ok(released);
   } finally {
@@ -149,10 +149,10 @@ test('file reader fallback recovers JPG bytes with a generic type and distinguis
         toDataURL: () => 'data:image/jpeg;base64,/9j/AA==',
       }) },
     });
-    await prepareRepresentativeImage(file);
+    await prepareRepresentativeImage(file, false);
     assert.equal(imageSource, 'data:image/jpeg;base64,/9j/AA==');
     readable = false;
-    await assert.rejects(prepareRepresentativeImage(file), /Could not read the file/);
+    await assert.rejects(prepareRepresentativeImage(file, false), /Could not read the file/);
     assert.doesNotMatch(photoErrorMessage(new Error('private_filename.jpg')), /private_filename/);
   } finally {
     Object.assign(globalThis, previous);

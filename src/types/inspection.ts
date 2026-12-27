@@ -95,7 +95,7 @@ export interface Defect {
   type: DefectType;
   severity: 1 | 2 | 3 | 4;
   comment?: string;
-  photoUrl?: string; // base64 for offline storage
+  photoUrl?: string; // Private Storage path or legacy inline image
   timestamp: string;
 }
 

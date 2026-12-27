@@ -1,3 +1,4 @@
+import { EvidenceImage } from '../../../components/common/EvidenceImage';
 import { Inspection } from '../../../types';
 import { cn } from '../../../utils/classNames';
 import type { ReportData } from '../reportData';
@@ -22,12 +23,11 @@ export function DefectEvidence({ inspection, data }: { inspection: Inspection; d
             key={defect.id}
             className="avoid-page-break border border-gray-200 rounded-2xl overflow-hidden"
           >
-            <img
+            <EvidenceImage
               src={defect.photoUrl}
               className="w-full h-72 object-contain bg-gray-100"
-              style={{ filter: 'brightness(1.12) contrast(1.06)' }}
               alt={`Defect on Roll ${defect.rollNumber}`}
-              loading="lazy"
+              loading="eager"
             />
             <div className="p-4 bg-gray-50">
               <div className="flex items-start justify-between gap-2">
