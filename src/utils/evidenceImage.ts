@@ -123,7 +123,7 @@ export async function compressEvidenceImage(
     maxHeight = maxWidth,
     quality = 0.82,
     enhance = true,
-    maxDataUrlLength,
+    maxDataUrlLength = 140_000,
   }: {
     maxWidth?: number;
     maxHeight?: number;

@@ -21,7 +21,9 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
     saveError,
     closeReportEditor,
     hasDraft,
-    memoryOnly,
+    draftStatus,
+    restoring,
+    downloadDraft,
     staleDraft,
     discardChanges,
     updateDraftField,
@@ -55,7 +57,10 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
               Edit Report
             </h2>
             <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-              {memoryOnly ? 'Draft in memory only. Save before refresh.' : hasDraft ? 'Unsaved changes in this tab' : 'Changes update the saved inspection'}
+              {draftStatus === 'memory' ? 'Keep this tab open. Draft in memory only.'
+                : draftStatus === 'writing' ? 'Keeping draft on this device…'
+                : draftStatus === 'restoring' ? 'Restoring draft…'
+                : hasDraft ? 'Unsaved changes in this tab' : 'Changes update the saved inspection'}
             </p>
           </div>
 
@@ -72,7 +77,7 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
 
         {/* Only the fields should scroll when focus returns from the photo picker. */}
         <div ref={viewport} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4 [overflow-anchor:none] sm:p-5">
-          <fieldset disabled={isSavingEdit || isProcessingImage || staleDraft} className="min-w-0 space-y-5">
+          <fieldset disabled={isSavingEdit || isProcessingImage || restoring} className="min-w-0 space-y-5">
             <ReportDetailsFields editDraft={editDraft} setEditDraft={setEditDraft} updateDraftField={updateDraftField} />
 
             {editDraft.fabricType && (
@@ -104,13 +109,17 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
         </div>
 
         <div>
-          {staleDraft && !isSavingEdit && <p role="alert" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">This report changed since you started editing. Review your draft and discard it to load the latest report.</p>}
+          {draftStatus === 'unavailable' && <p role="alert" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">Could not read this device’s draft. Return to Reports and reopen this report to retry.</p>}
+          {staleDraft && !isSavingEdit && !saveError && <p role="status" className="bg-amber-50 px-4 py-3 text-sm text-amber-950">The saved report changed. Save Changes will combine separate edits and stop if the same field changed.</p>}
           {saveError && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">{saveError}</p>}
+          {hasDraft && (saveError || staleDraft || draftStatus === 'memory') && !isSavingEdit && (
+            <button type="button" className="w-full py-2 text-xs font-bold text-blue-700 underline" onClick={downloadDraft}>Download draft with photos</button>
+          )}
           <footer className="flex gap-3 border-t border-gray-200 bg-white p-4">
             <button
               type="button"
               onClick={discardChanges}
-              disabled={isSavingEdit}
+              disabled={isSavingEdit || restoring}
               className="flex-1 rounded-2xl border border-gray-200 py-3 text-xs font-black uppercase text-gray-500"
             >
               {hasDraft ? 'Discard' : 'Cancel'}
@@ -118,7 +127,7 @@ export function ReportEditor({ editor }: { editor: ReportEditorState }) {
 
             <button
               type="submit"
-              disabled={isSavingEdit || isProcessingImage || staleDraft}
+              disabled={isSavingEdit || isProcessingImage || restoring}
               className="flex-[2] rounded-2xl bg-blue-600 py-3 text-xs font-black uppercase text-white shadow-lg shadow-blue-200 disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <Save size={17} />

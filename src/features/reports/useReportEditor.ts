@@ -1,26 +1,42 @@
 import React from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { usePanel } from '../../hooks/usePanel';
-import { useTabState } from '../../hooks/useTabState';
+import { useReportDraft } from './useReportDraft';
+import { reconcileReport, sameRevision, saveFailure } from './reportSave';
 import { useStore } from '../../store';
 import { Inspection } from '../../types';
 import { compressEvidenceImage, photoErrorMessage, prepareRepresentativeImage } from '../../utils/evidenceImage';
 import { calculateRollLengthMeters, calculateRollWeightKg } from '../../utils/inspectionCalculations';
 import { buildReportEdits } from './reportEdits';
 
-export function useReportEditor(inspection: Inspection | undefined, canEditReport: boolean) {
+export function useReportEditor(inspection: Inspection, canEditReport: boolean) {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const { panel, openPanel, closePanel } = usePanel();
   const isEditorOpen = panel === 'edit' && canEditReport;
   const updateInspection = useStore(state => state.updateInspection);
-  const [draft, writeDraft, memoryOnly] = useTabState<Inspection | null>(`report:${id}`, null);
+  const { draft, write: writeDraft, status: draftStatus } = useReportDraft(inspection);
   const hasDraft = !!draft && canEditReport;
-  const editDraft = hasDraft ? draft : inspection;
-  const staleDraft = hasDraft && (draft.version !== inspection.version || draft.updatedAt !== inspection.updatedAt);
+  const editDraft = hasDraft ? draft.edited : inspection;
+  const staleDraft = hasDraft && !sameRevision(editDraft, inspection);
+  const restoring = draftStatus === 'restoring' || draftStatus === 'unavailable';
   const setEditDraft = (update: React.SetStateAction<Inspection>) => {
-    writeDraft(previous => typeof update === 'function' ? update(previous ?? inspection) : update);
+    if (restoring) return;
+    writeDraft(previous => ({
+      base: previous ? previous.base : inspection,
+      edited: typeof update === 'function' ? update(previous?.edited ?? inspection) : update,
+    }));
+  };
+
+  const downloadDraft = () => {
+    if (!hasDraft) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(editDraft, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `TexInspect-${id}-draft.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
   const [isSavingEdit, setIsSavingEdit] = React.useState(false);
   const [isProcessingImage, setIsProcessingImage] = React.useState(false);
@@ -207,19 +223,20 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
   };
 
   const saveReportEdits = async () => {
-    if (!id || !editDraft || !isEditorOpen || isSavingEdit || imagePending.current || staleDraft) return;
+    if (!id || !editDraft || !isEditorOpen || isSavingEdit || imagePending.current || restoring) return;
 
     setIsSavingEdit(true);
     setSaveError('');
 
     try {
-      await updateInspection(id, buildReportEdits(editDraft, inspection), { requireRemote: true });
+      const merged = reconcileReport(draft?.base, editDraft, inspection);
+      await updateInspection(id, buildReportEdits(merged, inspection), { requireRemote: true, expected: inspection });
       imageRequest.current++;
       writeDraft(null);
       setImageError('');
       closePanel();
-    } catch {
-      setSaveError('Unable to save the report. Your changes are still open. Check your internet connection and try again.');
+    } catch (error) {
+      setSaveError(saveFailure(error));
     } finally {
       setIsSavingEdit(false);
     }
@@ -231,7 +248,9 @@ export function useReportEditor(inspection: Inspection | undefined, canEditRepor
     setEditDraft,
     isEditorOpen,
     hasDraft,
-    memoryOnly,
+    draftStatus,
+    restoring,
+    downloadDraft,
     staleDraft,
     discardChanges,
     isSavingEdit,

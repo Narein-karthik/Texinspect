@@ -34,9 +34,9 @@ export function buildReportEdits(editDraft: Inspection, inspection: Inspection):
     customerName: editDraft.customerName.trim(),
     supplierName: editDraft.supplierName?.trim(),
     orderNumber: editDraft.orderNumber.trim(),
-    styleRef: editDraft.styleRef.trim(),
+    styleRef: editDraft.styleRef?.trim() ?? '',
     referenceNumber: editDraft.referenceNumber?.trim(),
-    fabricType: editDraft.fabricType.trim(),
+    fabricType: editDraft.fabricType?.trim() ?? '',
     fabricConstruction: getDefaultFabricConstruction(
       editDraft.fabricType,
       editDraft.fabricConstruction
@@ -44,9 +44,9 @@ export function buildReportEdits(editDraft: Inspection, inspection: Inspection):
     representativeFabricImageUrl: editDraft.representativeFabricImageUrl,
     quantitySummary: editDraft.quantitySummary,
     detailedResults: editDraft.detailedResults,
-    color: editDraft.color.trim(),
+    color: editDraft.color?.trim() ?? '',
     gsm: editDraft.gsm,
-    composition: editDraft.composition.trim(),
+    composition: editDraft.composition?.trim() ?? '',
     season: editDraft.season?.trim(),
     dyeLot: editDraft.dyeLot?.trim(),
     rolls: editDraft.rolls,

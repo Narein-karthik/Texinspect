@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { inspectionService } from './services/firebase/inspectionService';
 import { Inspection, InspectionStore, User } from './types';
+import { ReportConflict, sameRevision } from './features/reports/reportSave';
+import { fitReportPhotos } from './utils/reportPhotos';
 
 // Custom storage for idb-keyval to handle persistence in IndexedDB
 const storage = {
@@ -55,10 +57,12 @@ export const useStore = create<InspectionStore>()(
           if (!current) throw new Error('Inspection not found.');
           if (!navigator.onLine) throw new Error('Internet connection required to save this report.');
 
-          await inspectionService.saveInspection({ ...current, ...updates });
+          if (options.expected && !sameRevision(current, options.expected)) throw new ReportConflict();
+          const prepared = await fitReportPhotos({ ...current, ...updates });
+          const saved = await inspectionService.saveInspection(prepared, current);
           set((state) => ({
             inspections: state.inspections.map((inspection) =>
-              inspection.id === id ? { ...inspection, ...updates } : inspection
+              sameRevision(inspection, current) ? saved : inspection
             ),
           }));
           return;
