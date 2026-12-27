@@ -14,6 +14,7 @@ test('report photo updates require a successful server save before changing the 
       async saveInspection(inspection: Inspection) {
         writes.push(inspection);
         if (failSave) throw new Error('Permission denied');
+        return inspection;
       },
     },
     get: async () => undefined,

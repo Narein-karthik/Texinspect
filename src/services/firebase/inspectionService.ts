@@ -6,11 +6,13 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   setDoc,
   where
 } from 'firebase/firestore';
 
 import { Inspection } from '../../types';
+import { ReportConflict, sameRevision } from '../../features/reports/reportSave';
 import { getCertificateRef } from '../../utils/certificate';
 import { getDefaultFabricConstruction } from '../../utils/fabricConstruction';
 import { auth, db } from './client';
@@ -77,7 +79,7 @@ const INSPECTIONS_COLLECTION = 'inspections';
 
 export const inspectionService = {
 
-  async saveInspection(inspection: Inspection) {
+  async saveInspection(inspection: Inspection, expected?: Inspection): Promise<Inspection> {
 
     const path = `${INSPECTIONS_COLLECTION}/${inspection.id}`;
 
@@ -100,15 +102,26 @@ export const inspectionService = {
         })
       );
 
-      await setDoc(
-        doc(db, INSPECTIONS_COLLECTION, inspection.id),
-        cleanedInspection
-      );
+      const ref = doc(db, INSPECTIONS_COLLECTION, inspection.id);
+      if (expected) {
+        // Check and commit together. A rejected editor save cannot publish a
+        // provisional version to the listener or overwrite a concurrent edit.
+        await runTransaction(db, async transaction => {
+          const latest = await transaction.get(ref);
+          if (!latest.exists() || !sameRevision(latest.data() as Inspection, expected)) {
+            throw new ReportConflict();
+          }
+          transaction.set(ref, cleanedInspection);
+        });
+      } else {
+        await setDoc(ref, cleanedInspection);
+      }
 
-      console.log("Inspection saved successfully");
+      return cleanedInspection;
 
     } catch (error) {
 
+      if (expected) throw error;
       handleFirestoreError(
         error,
         OperationType.WRITE,

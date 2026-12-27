@@ -25,6 +25,7 @@ test('inspection persistence retains collection, fields, defaults and serializat
     db: {}, auth: { currentUser: null },
     doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
     setDoc: async (...args: any[]) => { writes.push(args); },
+    runTransaction() { throw new Error('Unexpected transaction for creation'); },
     collection() {}, getDoc() {}, getDocs() {}, query() {}, where() {}, updateDoc() {}, deleteDoc() {}, onSnapshot() {},
   };
   const { inspectionService } = await isolatedService('src/services/firebase/inspectionService.ts', mock);
@@ -39,6 +40,39 @@ test('inspection persistence retains collection, fields, defaults and serializat
   assert.equal('season' in saved, false);
   assert.ok(saved.updatedAt);
   assert.equal(writes[0].length, 2);
+});
+
+test('report edits require a matching server revision, including when a transaction retries', async () => {
+  const source = inspectionFixture({ updatedAt: 'old' });
+  const updates = { ...source, version: source.version + 1 };
+  let latest: typeof source | null = source;
+  let retry = false;
+  const committed: any[] = [];
+  const { inspectionService } = await isolatedService('src/services/firebase/inspectionService.ts', {
+    db: {}, auth: { currentUser: null }, doc: () => ({}),
+    setDoc: () => { throw new Error('unexpected unguarded write'); },
+    collection() {}, getDoc() {}, getDocs() {}, query() {}, where() {}, deleteDoc() {}, onSnapshot() {},
+    runTransaction: async (_db: unknown, run: Function) => {
+      let pending;
+      const tx = {
+        get: async () => ({ exists: () => !!latest, data: () => latest }),
+        set: (_ref: unknown, data: unknown) => { pending = data; },
+      };
+      await run(tx);
+      if (retry) {
+        latest = { ...source, updatedAt: 'another edit' };
+        await run(tx);
+      }
+      committed.push(pending);
+    },
+  });
+  await inspectionService.saveInspection(updates, source);
+  assert.equal(committed[0].version, updates.version);
+  retry = true;
+  await assert.rejects(inspectionService.saveInspection(updates, source), /newer report/);
+  latest = null;
+  await assert.rejects(inspectionService.saveInspection(updates, source), /newer report/);
+  assert.equal(committed.length, 1);
 });
 
 test('account resolution preserves signup, admin rejection and role selection', async () => {
