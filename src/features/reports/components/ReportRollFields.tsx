@@ -1,5 +1,6 @@
+import { EvidenceImage } from '../../../components/common/EvidenceImage';
 import {
-  ImagePlus
+  Camera, ImagePlus
 } from 'lucide-react';
 import { DEFECT_TYPES } from '../../../constants/inspection';
 import { DefectType, Inspection } from '../../../types';
@@ -184,7 +185,7 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
 
               <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
                 {defect.photoUrl ? (
-                  <img
+                  <EvidenceImage
                     src={defect.photoUrl}
                     alt={`Defect ${defectIndex + 1}`}
                     className="h-28 w-full rounded-2xl object-cover"
@@ -195,25 +196,34 @@ export function ReportRollFields({ roll, rollIndex, editDraft, updateDraftRoll, 
                   </div>
                 )}
 
-                <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gray-900 px-4 py-3 text-xs font-black uppercase text-white">
-                  <ImagePlus size={16} />
-                  Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={async (event) => {
-                      const input = event.currentTarget;
-                      const file = input.files?.[0];
-                      if (!file) return;
-                      try {
-                        await replaceDraftDefectPhoto(roll.id, defect.id, file);
-                      } finally {
-                        input.value = '';
-                      }
-                    }}
-                  />
-                </label>
+                <div className="flex flex-wrap gap-2">
+                  {(['camera', 'device'] as const).map(source => (
+                    <label key={source} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gray-900 px-3 py-3 text-xs font-bold text-white focus-within:ring-2 focus-within:ring-blue-500">
+                      {source === 'camera' ? <Camera size={16} /> : <ImagePlus size={16} />}
+                      {source === 'camera' ? 'Take Photo' : 'Upload Image'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture={source === 'camera' ? 'environment' : undefined}
+                        className="sr-only"
+                        onChange={async (event) => {
+                          const input = event.currentTarget;
+                          const file = input.files?.[0];
+                          if (!file) return;
+                          try {
+                            await replaceDraftDefectPhoto(roll.id, defect.id, file);
+                          } finally {
+                            input.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                  ))}
+                  {defect.photoUrl && (
+                    <button type="button" className="px-3 py-2 text-xs font-semibold text-red-700"
+                      onClick={() => updateDraftDefect(roll.id, defect.id, { photoUrl: '' })}>Remove</button>
+                  )}
+                </div>
               </div>
             </div>
           ))}

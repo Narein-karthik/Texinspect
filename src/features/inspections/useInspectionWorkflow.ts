@@ -34,7 +34,7 @@ export function useInspectionWorkflow() {
   };
 
   const [defect, setDefect, defectMemoryOnly] = useTabState(`defect:${id}:${activeRollId}`, {
-    severity: 1, type: DEFECT_TYPES[0] as string, meterLocation: '', comment: '', photo: null as string | null,
+    severity: 1, type: DEFECT_TYPES[0] as string, meterLocation: '', comment: '', photo: null as string | null, pendingId: undefined as string | undefined,
   });
   const { comment: defectComment, photo: defectPhoto } = defect;
   const setDefectComment = (change: React.SetStateAction<string>) => {
@@ -159,7 +159,7 @@ export function useInspectionWorkflow() {
     setAddRollDraft({ rollNumber: '', shade: '', lengthYards: '', widthInches: '', weightKg: '' });
   };
 
-  const addDefect = (e: React.FormEvent<HTMLFormElement>) => {
+  const addDefect = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!showAddDefect) return;
@@ -171,8 +171,10 @@ export function useInspectionWorkflow() {
 
     const fd = new FormData(e.currentTarget);
 
+    const pendingId = defect.pendingId ?? crypto.randomUUID();
+    setDefect(previous => ({ ...previous, pendingId }));
     const newDefect: Defect = {
-      id: crypto.randomUUID(),
+      id: pendingId,
       meterLocation: Number(fd.get('meterLocation')),
       type: fd.get('type') as DefectType,
       severity: Number(fd.get('severity')) as 1 | 2 | 3 | 4,
@@ -194,17 +196,19 @@ export function useInspectionWorkflow() {
 
     const { totalPoints, pointsPer100 } = calculateInspectionRollStats(updatedRolls);
 
-    handleUpdate({
-      rolls: updatedRolls,
-      totalPoints,
-      pointsPer100Yds: pointsPer100,
-      isPass: inspection.verdictOverride
-        ? inspection.isPass
-        : getPassFailStatus(pointsPer100) === 'PASS',
-    });
+    // A retry after an interrupted acknowledgement must not duplicate a defect.
+    if (!activeRoll.defects.some(item => item.id === pendingId)) {
+      await updateInspection(inspection.id, {
+        rolls: updatedRolls,
+        totalPoints,
+        pointsPer100Yds: pointsPer100,
+        isPass: inspection.verdictOverride ? inspection.isPass : getPassFailStatus(pointsPer100) === 'PASS',
+        version: (inspection.version || 1) + 1,
+      }, { requireRemote: true, expected: inspection });
+    }
 
     setActiveRollId(showAddDefect.rollId);
-    setDefect({ severity: 1, type: DEFECT_TYPES[0], meterLocation: '', comment: '', photo: null });
+    setDefect({ severity: 1, type: DEFECT_TYPES[0], meterLocation: '', comment: '', photo: null, pendingId: undefined });
     setShowAddDefect(null);
   };
 

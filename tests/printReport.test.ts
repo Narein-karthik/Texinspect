@@ -35,7 +35,7 @@ test('printing preserves the A4 document, styles, images and popup lifecycle', a
       setTimeout: (callback: () => void) => { callback(); return 1; },
     } as unknown as Window & typeof globalThis;
     globalThis.fetch = async () => new Response('.report-document { color: black; }');
-    await printReport({ outerHTML: '<div id="report-content"><table><tr><td>All data</td></tr></table></div>' } as HTMLDivElement);
+    await printReport({ querySelector: () => null, querySelectorAll: () => [], outerHTML: '<div id="report-content"><table><tr><td>All data</td></tr></table></div>' } as unknown as HTMLDivElement);
     assert.match(html, /size: A4/);
     assert.match(html, /margin: 10mm/);
     assert.match(html, /width: 190mm/);
@@ -57,7 +57,7 @@ test('blocked print popup retains the browser print fallback', async () => {
   try {
     globalThis.document = { fonts: { ready: Promise.resolve() } } as unknown as Document;
     globalThis.window = { open: () => null, print: () => { printed = true; } } as unknown as Window & typeof globalThis;
-    await printReport({ outerHTML: '<div>Report</div>' } as HTMLDivElement);
+    await printReport({ querySelector: () => null, querySelectorAll: () => [], outerHTML: '<div>Report</div>' } as unknown as HTMLDivElement);
     assert.equal(printed, true);
   } finally {
     globalThis.window = oldWindow;

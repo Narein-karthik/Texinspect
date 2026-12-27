@@ -1,3 +1,4 @@
+import { cloudPhotos } from './photoSettings';
 // Only show messages we control. Browser errors can include private file details.
 export class ImagePreparationError extends Error {}
 
@@ -12,7 +13,7 @@ const readError = () => new ImagePreparationError(
   'Could not read the file. Download it to your device, then choose the saved copy.'
 );
 
-function readDataURL(blob: Blob): Promise<string> {
+export function readDataURL(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     const timer = window.setTimeout(() => reader.abort(), timeoutMs);
@@ -119,11 +120,11 @@ async function encodeJPEG(canvas: HTMLCanvasElement, quality: number) {
 export async function compressEvidenceImage(
   file: File,
   {
-    maxWidth = 1200,
+    maxWidth = cloudPhotos ? 2048 : 1200,
     maxHeight = maxWidth,
-    quality = 0.82,
-    enhance = true,
-    maxDataUrlLength = 140_000,
+    quality = cloudPhotos ? 0.9 : 0.82,
+    enhance = false,
+    maxDataUrlLength = cloudPhotos ? 1_600_000 : 140_000,
   }: {
     maxWidth?: number;
     maxHeight?: number;
@@ -134,7 +135,20 @@ export async function compressEvidenceImage(
 ): Promise<string> {
   if (!file.size) throw new ImagePreparationError('This photo is empty. Download the original and select it again.');
 
-  const image = await decodePhoto(file);
+  const image = await decodePhoto(file).catch(async error => {
+    const signature = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    const magic = String.fromCharCode(...signature);
+    if (/^....ftyp(heic|heix|hevc|hevx|mif1|msf1)/s.test(magic)) {
+      const { heicTo } = await import('heic-to');
+      const bitmap = await heicTo({ blob: file, type: 'bitmap' });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
+    }
+    if (magic.startsWith('II*') || magic.startsWith('MM\x00*')) {
+      const { decodeTiff } = await import('./decodeTiff');
+      return decodeTiff(file);
+    }
+    throw error;
+  });
   try {
     const { width, height } = image;
     if (!width || !height) throw new ImagePreparationError('The selected photo has invalid dimensions.');
@@ -164,7 +178,8 @@ export async function compressEvidenceImage(
   }
 }
 
-export function prepareRepresentativeImage(file: File): Promise<string> {
+export function prepareRepresentativeImage(file: File, useStorage = cloudPhotos): Promise<string> {
+  if (useStorage) return compressEvidenceImage(file);
   return compressEvidenceImage(file, {
     maxWidth: 1000,
     quality: 0.7,

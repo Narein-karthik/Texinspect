@@ -60,6 +60,8 @@ export function saveFailure(error: unknown) {
     return error.message;
   }
   const code = (error as { code?: string })?.code;
+  if (code === 'storage/unauthorized' || code === 'storage/unauthenticated') return 'Photo access denied. Keep this form open and contact your administrator.';
+  if (code?.startsWith('storage/')) return 'Photo upload failed. Your changes are still here. Check the connection and retry.';
   if (code === 'permission-denied' || code === 'unauthenticated') {
     return 'Save denied for this account. Keep the draft open and contact your administrator.';
   }

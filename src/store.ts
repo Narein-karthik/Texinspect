@@ -4,7 +4,6 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { inspectionService } from './services/firebase/inspectionService';
 import { Inspection, InspectionStore, User } from './types';
 import { ReportConflict, sameRevision } from './features/reports/reportSave';
-import { fitReportPhotos } from './utils/reportPhotos';
 
 // Custom storage for idb-keyval to handle persistence in IndexedDB
 const storage = {
@@ -58,7 +57,7 @@ export const useStore = create<InspectionStore>()(
           if (!navigator.onLine) throw new Error('Internet connection required to save this report.');
 
           if (options.expected && !sameRevision(current, options.expected)) throw new ReportConflict();
-          const prepared = await fitReportPhotos({ ...current, ...updates });
+          const prepared = { ...current, ...updates, syncStatus: 'SYNCED' as const };
           const saved = await inspectionService.saveInspection(prepared, current);
           set((state) => ({
             inspections: state.inspections.map((inspection) =>

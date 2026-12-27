@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /evidence/{uid}/{report}/{photo} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function admin() {
+        return request.auth != null &&
+          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+      }
+      allow get: if owner() || admin();
+      allow create: if owner()
+        && report.matches('[A-Za-z0-9_-]{1,128}')
+        && photo.matches('[a-f0-9]{64}[.]jpg')
+        && request.resource.size > 0 && request.resource.size <= 2097152
+        && request.resource.contentType == 'image/jpeg'
+        && firestore.get(/databases/(default)/documents/inspections/$(report)).data.inspectorId == uid;
+    }
+  }
+}
