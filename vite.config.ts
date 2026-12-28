@@ -3,8 +3,16 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(({mode}) => {
+export default defineConfig(({mode, command}) => {
   const env = loadEnv(mode, '.', '');
+  try {
+    const firebase = JSON.parse(env.VITE_FIREBASE_CONFIG ?? '');
+    for (const key of ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId']) {
+      if (typeof firebase[key] !== 'string' || !firebase[key].trim()) throw new Error();
+    }
+  } catch {
+    throw new Error(`Set VITE_FIREBASE_CONFIG to the Firebase web app JSON before running Vite ${command}.`);
+  }
   return {
     plugins: [react(), tailwindcss()],
     define: {
