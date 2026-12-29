@@ -114,7 +114,7 @@ export default async function handler(request, response) {
       createdAt: FieldValue.serverTimestamp(),
     });
   } catch (error) {
-    console.error('Unable to store walkthrough request.', error);
+    console.error(JSON.stringify({ level: 'error', event: 'contact.store', timestamp: new Date().toISOString() }));
     return response.status(500).json({ success: false });
   }
 
@@ -122,11 +122,11 @@ export default async function handler(request, response) {
     await sendNotification(inquiry, submittedAt);
     await requestRef.update({ emailNotificationStatus: 'sent' });
   } catch (error) {
-    console.error('Walkthrough request was stored, but notification email failed.', error);
+    console.error(JSON.stringify({ level: 'error', event: 'contact.notify', timestamp: new Date().toISOString() }));
     try {
       await requestRef.update({ emailNotificationStatus: 'failed' });
     } catch (updateError) {
-      console.error('Unable to update walkthrough notification status.', updateError);
+      console.error(JSON.stringify({ level: 'error', event: 'contact.notify_status', timestamp: new Date().toISOString() }));
     }
   }
 

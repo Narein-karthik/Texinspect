@@ -12,8 +12,6 @@ export async function saveProfileName(user: FirebaseUser, currentUser: User, tri
       name: trimmedName,
       email: user.email || '',
       photoURL: user.photoURL || '',
-      role: currentUser.role,
-      factoryId: currentUser.factoryId,
       updatedAt: new Date().toISOString(),
     },
     { merge: true }

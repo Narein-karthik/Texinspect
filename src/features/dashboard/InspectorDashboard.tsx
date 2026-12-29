@@ -75,7 +75,7 @@ export function InspectorDashboard({ inspections }: { inspections: Inspection[] 
 
                 <div className="text-right">
                   <div className="text-xl font-black text-gray-900 tracking-tighter leading-none">
-                    {inspection.pointsPer100Yds.toFixed(1)}
+                    {inspection.pointsPer100Yds.toFixed(2)}
                   </div>
                   <div className="text-[8px] text-gray-400 font-black uppercase">PTS</div>
                 </div>

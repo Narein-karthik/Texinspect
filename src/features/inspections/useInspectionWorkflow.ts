@@ -5,8 +5,8 @@ import { DEFECT_TYPES } from '../../constants/inspection';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../../store';
 import { Defect, DefectType, Roll } from '../../types';
-import { calculateRollLengthMeters, calculateRollWeightKg, getPassFailStatus } from '../../utils/inspectionCalculations';
-import { calculateInspectionRollStats } from './inspectionCalculations';
+import { calculateRollLengthMeters, calculateRollWeightKg } from '../../utils/inspectionCalculations';
+import { scoreRolls } from './inspectionCalculations';
 
 export function useInspectionWorkflow() {
   const { id } = useParams<{ id: string }>();
@@ -92,8 +92,15 @@ export function useInspectionWorkflow() {
   const usesAutomaticRollMeasure =
     inspection?.quantitySummary?.uom === 'Meters' || isWeightPrimary;
 
-  const handleUpdate = (updates: Partial<typeof inspection>) => {
-    if (id) updateInspection(id, updates);
+  const handleUpdate = async (updates: Partial<typeof inspection>) => {
+    if (!id) return false;
+    try {
+      await updateInspection(id, updates, { expected: inspection });
+      return true;
+    } catch {
+      alert('Unable to save changes locally. Keep this page open and retry.');
+      return false;
+    }
   };
 
   const handlePhotoEvidenceToggle = (enabled: boolean) => {
@@ -104,16 +111,12 @@ export function useInspectionWorkflow() {
     }
   };
 
-  const handleManualVerdict = (isPass: boolean) => {
-    handleUpdate({ isPass, verdictOverride: true });
-  };
-
-  const completeInspection = () => {
-    if (inspection.status !== 'COMPLETED') handleUpdate({ status: 'COMPLETED' });
+  const completeInspection = async () => {
+    if (inspection.status !== 'COMPLETED' && !await handleUpdate({ status: 'COMPLETED' })) return;
     navigate(`/reports/${inspection.id}?edit=final`, { state: { from: `/inspection/${inspection.id}` } });
   };
 
-  const addRoll = (e: React.FormEvent<HTMLFormElement>) => {
+  const addRoll = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const fd = new FormData(e.currentTarget);
@@ -143,16 +146,11 @@ export function useInspectionWorkflow() {
     };
 
     const updatedRolls = [...inspection.rolls, newRoll];
-    const { totalPoints, pointsPer100 } = calculateInspectionRollStats(updatedRolls);
 
-    handleUpdate({
+    if (!await handleUpdate({
       rolls: updatedRolls,
-      totalPoints,
-      pointsPer100Yds: pointsPer100,
-      isPass: inspection.verdictOverride
-        ? inspection.isPass
-        : getPassFailStatus(pointsPer100) === 'PASS',
-    });
+      ...scoreRolls(updatedRolls, inspection),
+    })) return;
 
     setActiveRollId(newRoll.id);
     setShowAddRoll(false);
@@ -194,17 +192,12 @@ export function useInspectionWorkflow() {
       return r;
     });
 
-    const { totalPoints, pointsPer100 } = calculateInspectionRollStats(updatedRolls);
-
     // A retry after an interrupted acknowledgement must not duplicate a defect.
     if (!activeRoll.defects.some(item => item.id === pendingId)) {
       await updateInspection(inspection.id, {
         rolls: updatedRolls,
-        totalPoints,
-        pointsPer100Yds: pointsPer100,
-        isPass: inspection.verdictOverride ? inspection.isPass : getPassFailStatus(pointsPer100) === 'PASS',
-        version: (inspection.version || 1) + 1,
-      }, { requireRemote: true, expected: inspection });
+        ...scoreRolls(updatedRolls, inspection),
+      }, { expected: inspection });
     }
 
     setActiveRollId(showAddDefect.rollId);
@@ -237,7 +230,6 @@ export function useInspectionWorkflow() {
     usesAutomaticRollMeasure,
     photoEvidenceEnabled,
     handlePhotoEvidenceToggle,
-    handleManualVerdict,
     completeInspection,
     addRoll,
     addDefect

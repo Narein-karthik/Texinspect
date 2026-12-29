@@ -1,91 +1,51 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default Deny
-    match /{document=**} {
-      allow read, write: if false;
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function registered() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function validId(value) { return value is string && value.size() > 0 && value.size() <= 128 && value.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function adminFor(factory) { return registered() && profile().role == 'ADMIN' && validId(factory) && profile().factoryId == factory; }
+    function validText(value, max) { return value is string && value.size() <= max; }
+    function nonnegative(value) { return value is number && value >= 0 && value <= 1000000000; }
+    function validProfile(data, uid) {
+      return data.id == uid && validText(data.name, 100) && data.name.size() > 0
+        && validId(data.factoryId) && data.role in ['INSPECTOR', 'MANAGER', 'ADMIN'];
     }
-
-    // Global Helpers
-    function isSignedIn() {
-      return request.auth != null;
+    function validInspection(data, id) {
+      return data.keys().hasOnly(['id','version','certificateRef','referenceNumber','customerName','supplierName','orderNumber','styleRef','fabricType','fabricConstruction','representativeFabricImageUrl','quantitySummary','detailedResults','color','gsm','composition','season','dyeLot','inspectorId','inspectorName','factoryId','inspectionDate','rolls','status','syncStatus','totalPoints','pointsPer100Yds','isPass','verdictOverride','logs','updatedAt'])
+        && validId(id) && data.id == id && validText(data.customerName, 200)
+        && validText(data.orderNumber, 100) && validText(data.inspectorName, 100)
+        && validText(data.inspectionDate, 40) && data.inspectionDate.size() > 0
+        && validId(data.factoryId) && data.factoryId == profile().factoryId
+        && data.inspectorId == request.auth.uid
+        && data.status in ['DRAFT','COMPLETED','SYNCED']
+        && data.rolls is list && data.rolls.size() <= 100
+        && nonnegative(data.totalPoints) && nonnegative(data.pointsPer100Yds)
+        && data.isPass is bool
+        && (!('verdictOverride' in data) || data.verdictOverride is bool)
+        && (!('syncStatus' in data) || data.syncStatus in ['LOCAL_ONLY','PENDING_SYNC','SYNCED','ERROR']);
     }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isAdmin() {
-      return isSignedIn()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function isValidUserProfile(data, userId) {
-      return data.id == userId
-        && data.name is string
-        && data.name.size() > 0
-        && data.name.size() <= 100
-        && data.role in ['INSPECTOR', 'MANAGER', 'ADMIN'];
-    }
-
-    // Validation Blueprints
-    function isValidInspection(data) {
-      return data.id is string && data.id.size() <= 128
-        && data.customerName is string && data.customerName.size() <= 200
-        && data.orderNumber is string && data.orderNumber.size() <= 100
-        && data.inspectorId is string && data.inspectorId == request.auth.uid
-        && data.inspectorName is string && data.inspectorName.size() <= 100
-        && data.status in ['DRAFT', 'COMPLETED', 'SYNCED']
-        && data.rolls is list
-        && data.rolls.size() <= 100 // Prevent memory exhaustion
-        && data.totalPoints is number
-        && data.pointsPer100Yds is number;
-    }
-
-    // Inspections Collection
     match /inspections/{inspectionId} {
-      allow get: if isSignedIn() && (isAdmin() || existing().inspectorId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || resource.data.inspectorId == request.auth.uid);
-      
-      allow create: if isSignedIn() 
-        && isValidId(inspectionId)
-        && isValidInspection(incoming())
-        && incoming().id == inspectionId;
-
-      allow update: if isSignedIn()
-        && existing().inspectorId == request.auth.uid
-        && isValidInspection(incoming())
-        && incoming().id == existing().id
-        && incoming().inspectorId == existing().inspectorId; // Identity lock
-
-      allow delete: if isAdmin();
+      // Existing owners can still read legacy reports without factoryId.
+      allow read: if signedIn() && (resource.data.inspectorId == request.auth.uid || adminFor(resource.data.factoryId));
+      allow create: if registered() && validInspection(request.resource.data, inspectionId) && request.resource.data.inspectorName == profile().name;
+      allow update: if registered() && resource.data.inspectorId == request.auth.uid
+        && validInspection(request.resource.data, inspectionId)
+        && request.resource.data.inspectorName == resource.data.inspectorName
+        && (!('factoryId' in resource.data) || request.resource.data.factoryId == resource.data.factoryId);
+      allow delete: if adminFor(resource.data.factoryId);
     }
-
-    // User Profiles
-    match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      allow create: if isOwner(userId)
-        && incoming().id == userId
-        && incoming().name is string
-        && incoming().name.size() > 0
-        && incoming().name.size() <= 100
-        && incoming().role in ['INSPECTOR', 'MANAGER'];
-      allow update: if isValidUserProfile(incoming(), userId)
-        && (isAdmin() || (isOwner(userId) && incoming().role == existing().role));
+    match /users/{uid} {
+      allow read: if owner(uid) || adminFor(resource.data.factoryId);
+      // Public signup remains available for the default factory only; assignment to other factories is managed by trusted administrators.
+      allow create: if owner(uid) && validProfile(request.resource.data, uid)
+        && request.resource.data.role == 'INSPECTOR' && request.resource.data.factoryId == 'factory-1';
+      allow update: if validProfile(request.resource.data, uid)
+        && request.resource.data.factoryId == resource.data.factoryId
+        && (adminFor(resource.data.factoryId) || (owner(uid) && request.resource.data.role == resource.data.role));
     }
-
+    match /{document=**} { allow read, write: if false; }
   }
 }

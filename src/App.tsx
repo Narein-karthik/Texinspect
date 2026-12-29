@@ -1,14 +1,15 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 
 import { useStore } from './store';
 import { Layout } from './components/layout/Layout';
 
-import { CreateInspection } from './pages/CreateInspection';
-import { Dashboard } from './pages/Dashboard';
-import { InspectionDetail } from './pages/InspectionDetail';
-import ProfileView from './pages/ProfileView';
-import { ReportView } from './pages/ReportView';
-import { ReportsView } from './pages/ReportsView';
+const CreateInspection = lazy(() => import('./pages/CreateInspection').then(m => ({ default: m.CreateInspection })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const InspectionDetail = lazy(() => import('./pages/InspectionDetail').then(m => ({ default: m.InspectionDetail })));
+const ProfileView = lazy(() => import('./pages/ProfileView'));
+const ReportView = lazy(() => import('./pages/ReportView').then(m => ({ default: m.ReportView })));
+const ReportsView = lazy(() => import('./pages/ReportsView').then(m => ({ default: m.ReportsView })));
 
 import { AnimatePresence, motion } from 'motion/react';
 
@@ -138,7 +139,9 @@ export default function App() {
     <BrowserRouter>
 
       <Layout>
-        <AppRoutes />
+        <Suspense fallback={<p role="status" className="p-8 text-center">Loading...</p>}>
+          <AppRoutes />
+        </Suspense>
       </Layout>
 
     </BrowserRouter>

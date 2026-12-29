@@ -142,18 +142,22 @@ export function useCreateInspection() {
     if (step !== 1 || !pending.current) return;
     const record = pending.current;
     pending.current = null;
-    addInspection(record);
     writeDraft(null);
     navigate(`/inspection/${record.id}`, { replace: true, state: { from: state?.from } });
-  }, [step, addInspection, navigate, state, writeDraft]);
+  }, [step, navigate, state, writeDraft]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (pending.current || step !== 5 || !formData.customerName?.trim()) return;
     const id = crypto.randomUUID();
     const inspectionDate = formData.inspectionDate || new Date().toISOString();
     const newInspection = {
       ...formData,
       id,
+      version: 1,
+      logs: [],
+      inspectorName: currentUser.name,
+      inspectorId: currentUser.id,
+      factoryId: currentUser.factoryId,
       inspectionDate,
       certificateRef: generateCertificateRef(
         formData.customerName,
@@ -166,6 +170,13 @@ export function useCreateInspection() {
       ),
     } as Inspection;
     pending.current = newInspection;
+    try {
+      await addInspection(newInspection);
+    } catch {
+      pending.current = null;
+      alert('Could not save on this device. Your form is still open. Please retry.');
+      return;
+    }
     navigate(1 - step);
   };
 

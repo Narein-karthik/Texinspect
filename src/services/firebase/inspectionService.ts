@@ -14,10 +14,11 @@ import {
 } from 'firebase/firestore';
 
 import { Inspection } from '../../types';
-import { ReportConflict, sameRevision } from '../../features/reports/reportSave';
+import { ReportConflict, sameRevision, type ReportRevision } from '../../features/reports/reportSave';
 import { getCertificateRef } from '../../utils/certificate';
 import { getDefaultFabricConstruction } from '../../utils/fabricConstruction';
-import { auth, db } from './client';
+import { db } from './client';
+import { reportError } from '../../utils/errorMonitoring';
 
 enum OperationType {
   CREATE = 'create',
@@ -28,67 +29,21 @@ enum OperationType {
   WRITE = 'write',
 }
 
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
-function handleFirestoreError(
-  error: unknown,
-  operationType: OperationType,
-  path: string | null
-) {
-
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-
-      providerInfo:
-        auth.currentUser?.providerData?.map(provider => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || []
-    },
-
-    operationType,
-    path
-  };
-
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-
-  throw new Error(JSON.stringify(errInfo));
+function handleFirestoreError(error: unknown, operationType: OperationType): never {
+  reportError('firestore.' + operationType, error);
+  throw error;
 }
 
 const INSPECTIONS_COLLECTION = 'inspections';
 
 export const inspectionService = {
 
-  async saveInspection(inspection: Inspection, expected?: Inspection): Promise<Inspection> {
-
-    const path = `${INSPECTIONS_COLLECTION}/${inspection.id}`;
+  async saveInspection(inspection: Inspection, expected?: Inspection | ReportRevision): Promise<Inspection> {
 
     try {
 
       // Upload outside the transaction so transaction retries never duplicate files.
-      const prepared = expected && cloudPhotos ? await storeNewPhotos(inspection, expected) : inspection;
+      const prepared = cloudPhotos ? await storeNewPhotos(inspection, expected && "rolls" in expected ? expected : undefined) : inspection;
       const bounded = await fitReportPhotos(prepared);
       const cleanedInspection = JSON.parse(
         JSON.stringify({
@@ -126,28 +81,20 @@ export const inspectionService = {
     } catch (error) {
 
       if (expected) throw error;
-      handleFirestoreError(
-        error,
-        OperationType.WRITE,
-        path
-      );
+      handleFirestoreError(error, OperationType.WRITE);
     }
   },
 
   async deleteInspection(id: string) {
 
-    const path = `${INSPECTIONS_COLLECTION}/${id}`;
-
     try {
       await deleteDoc(doc(db, INSPECTIONS_COLLECTION, id));
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, path);
+      handleFirestoreError(error, OperationType.DELETE);
     }
   },
 
   async getInspection(id: string) {
-
-    const path = `${INSPECTIONS_COLLECTION}/${id}`;
 
     try {
 
@@ -161,11 +108,7 @@ export const inspectionService = {
 
     } catch (error) {
 
-      handleFirestoreError(
-        error,
-        OperationType.GET,
-        path
-      );
+      handleFirestoreError(error, OperationType.GET);
     }
   },
 
@@ -186,11 +129,7 @@ export const inspectionService = {
 
     } catch (error) {
 
-      handleFirestoreError(
-        error,
-        OperationType.LIST,
-        INSPECTIONS_COLLECTION
-      );
+      handleFirestoreError(error, OperationType.LIST);
     }
   },
 
@@ -219,24 +158,21 @@ export const inspectionService = {
       },
 
       (error) => {
-        if (onError) return onError();
-        handleFirestoreError(
-          error,
-          OperationType.LIST,
-          INSPECTIONS_COLLECTION
-        );
+        reportError('firestore.subscription', error);
+        onError?.();
       }
     );
   },
 
   subscribeToAllInspections(
+    factoryId: string,
     callback: (inspections: Inspection[]) => void,
     onError?: () => void
   ) {
 
     return onSnapshot(
 
-      collection(db, INSPECTIONS_COLLECTION),
+      query(collection(db, INSPECTIONS_COLLECTION), where('factoryId', '==', factoryId)),
 
       (snapshot) => {
 
@@ -248,12 +184,8 @@ export const inspectionService = {
       },
 
       (error) => {
-        if (onError) return onError();
-        handleFirestoreError(
-          error,
-          OperationType.LIST,
-          INSPECTIONS_COLLECTION
-        );
+        reportError('firestore.subscription', error);
+        onError?.();
       }
     );
   }

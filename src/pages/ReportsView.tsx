@@ -1,3 +1,5 @@
+import { paginateReports } from '../features/reports/pagination';
+import { useState, useEffect } from 'react';
 import { FileText } from 'lucide-react';
 import { DeleteReportDialog } from '../features/reports/components/DeleteReportDialog';
 import { ReportFilters } from '../features/reports/components/ReportFilters';
@@ -29,6 +31,9 @@ export const ReportsView = () => {
     clearFilters,
     confirmDelete
   } = useReportsList();
+  const [page, setPage] = useState(1);
+  const { page: activePage, pageCount, items: visibleInspections } = paginateReports(filteredInspections, page);
+  useEffect(() => setPage(1), [searchTerm, selectedInspector, selectedCustomer, startDate, endDate]);
 
   return (
     <div className="space-y-6 pb-32">
@@ -84,12 +89,17 @@ export const ReportsView = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredInspections.map((inspection) => (
+          {visibleInspections.map((inspection) => (
             <ReportListItem key={inspection.id} inspection={inspection} currentUser={currentUser} navigate={navigate} setReportToDelete={setReportToDelete} />
           ))}
         </div>
       )}
 
+      {pageCount > 1 && <nav aria-label="Report pagination" className="flex items-center justify-between gap-2">
+        <button disabled={activePage === 1} onClick={() => setPage(activePage - 1)} className="px-4 py-2 bg-white rounded-xl disabled:opacity-40">Previous</button>
+        <span className="text-sm text-gray-600">Page {activePage} of {pageCount}</span>
+        <button disabled={activePage === pageCount} onClick={() => setPage(activePage + 1)} className="px-4 py-2 bg-white rounded-xl disabled:opacity-40">Next</button>
+      </nav>}
       {reportToDelete && (
         <DeleteReportDialog reportToDelete={reportToDelete} isDeleting={isDeleting} setReportToDelete={setReportToDelete} confirmDelete={confirmDelete} />
       )}

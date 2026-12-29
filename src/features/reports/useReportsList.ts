@@ -1,3 +1,4 @@
+import { reportError } from '../../utils/errorMonitoring';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../../store';
@@ -79,7 +80,7 @@ export function useReportsList() {
       await deleteInspection(reportToDelete.id);
       setReportToDelete(null);
     } catch (error) {
-      console.error('Unable to delete report', error);
+      reportError('inspection.delete', error);
       alert(error instanceof Error ? error.message : 'Unable to delete this report. Please try again.');
     } finally {
       setIsDeleting(false);

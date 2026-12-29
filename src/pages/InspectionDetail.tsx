@@ -17,7 +17,7 @@ export const InspectionDetail = () => {
   return (
     <div className="space-y-6 animate-in pb-40 pt-20">
       {/* HEADER */}
-      <InspectionHeader inspection={workflow.inspection} navigate={workflow.navigate} handleManualVerdict={workflow.handleManualVerdict} />
+      <InspectionHeader inspection={workflow.inspection} navigate={workflow.navigate} />
 
       {/* ROLL SELECTION */}
       <RollSelection

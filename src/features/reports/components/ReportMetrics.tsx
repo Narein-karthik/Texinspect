@@ -12,7 +12,7 @@ export function ReportMetrics({ inspection, data }: { inspection: Inspection; da
           Yield Points
         </div>
         <div className="text-3xl md:text-4xl font-black text-blue-600 leading-none mt-1">
-          {inspection.pointsPer100Yds.toFixed(1)}
+          {inspection.pointsPer100Yds.toFixed(2)}
         </div>
         <div className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-1">
           per 100 sq meters

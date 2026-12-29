@@ -1,8 +1,9 @@
+import { reportError } from '../../utils/errorMonitoring';
 import { AlertCircle, Cloud, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
-import { inspectionService } from '../../services/firebase/inspectionService';
+
 import { useStore } from '../../store';
 import { cn } from '../../utils/classNames';
 
@@ -21,23 +22,16 @@ export const StatusBar = ({ displayMode = 'mobile' }: { displayMode?: 'mobile' |
     setIsSyncing(true);
 
     try {
-      for (const inspection of unsyncedInspections) {
-        await inspectionService.saveInspection(inspection);
-
-        useStore
-          .getState()
-          .updateInspection(inspection.id, {
-            syncStatus: 'SYNCED',
-          });
-      }
+      await useStore.getState().syncPending();
     } catch (error) {
-      console.error('Manual sync failed', error);
+      reportError('inspection.manual_sync', error);
     } finally {
       setIsSyncing(false);
     }
   };
 
   const pendingCount = unsyncedInspections.length;
+  const syncError = useStore(s => s.syncError);
 
   return (
     <motion.div
@@ -78,6 +72,7 @@ export const StatusBar = ({ displayMode = 'mobile' }: { displayMode?: 'mobile' |
 
       {/* RIGHT SIDE */}
       <div className="flex items-center gap-2">
+        {syncError && <span role="alert" title={syncError} className="text-amber-300 text-xs">Sync issue</span>}
         {pendingCount > 0 && (
           <button
             onClick={handleManualSync}

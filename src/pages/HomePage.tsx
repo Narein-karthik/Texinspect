@@ -7,7 +7,7 @@ import {
   Smartphone,
   Sparkles
 } from 'lucide-react';
-import heroImage from '../assets/texinspect-hero.png';
+import heroImage from '../assets/texinspect-hero.jpg';
 import { Brand } from '../features/public-site/Brand';
 import { PublicHeader } from '../features/public-site/PublicHeader';
 
@@ -150,4 +150,3 @@ export const HomePage = ({ onContact, onSignIn }: { onContact: () => void; onSig
     </footer>
   </div>
 );
-

@@ -54,3 +54,19 @@ test('conflicting edits, deleted rows and stale legacy drafts never silently ove
   assert.match(saveFailure({ code: 'permission-denied' }), /denied/);
   assert.match(saveFailure(new ReportSizeError()), /too large/);
 });
+
+test('new draft rows and independent remote changes are both preserved', () => {
+  const base = inspectionFixture();
+  const edit = structuredClone(base);
+  const latest = structuredClone(base);
+  edit.rolls.push({ ...edit.rolls[1], id: 'new-roll', defects: [] });
+  edit.rolls[0].defects.push({ ...edit.rolls[0].defects[0], id: 'new-defect' });
+  latest.version++;
+  latest.rolls[0].defects[0].comment = 'remote note';
+  const saved = reconcileReport(base, edit, latest);
+  assert.equal(saved.rolls[0].defects[0].comment, 'remote note');
+  assert.equal(saved.rolls[0].defects.at(-1)?.id, 'new-defect');
+  assert.equal(saved.rolls.at(-1)?.id, 'new-roll');
+  latest.rolls.push({ ...edit.rolls.at(-1)!, rollNumber: 'different' });
+  assert.throws(() => reconcileReport(base, edit, latest), ReportConflict);
+});

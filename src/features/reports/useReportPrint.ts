@@ -11,6 +11,8 @@ export function useReportPrint() {
 
     try {
       await printReport(reportRef.current);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to prepare report.');
     } finally {
       window.setTimeout(() => setIsPrinting(false), 800);
     }

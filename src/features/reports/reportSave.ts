@@ -2,7 +2,13 @@ import type { Inspection } from '../../types';
 import { ImagePreparationError } from '../../utils/evidenceImage';
 import { ReportSizeError } from '../../utils/reportPhotos';
 
-export function sameRevision(a: Inspection, b: Inspection) {
+export type ReportRevision = Pick<Inspection, 'id' | 'inspectorId' | 'version' | 'updatedAt'>;
+
+export function getRevision({ id, inspectorId, version, updatedAt }: Inspection): ReportRevision {
+  return { id, inspectorId, version, updatedAt };
+}
+
+export function sameRevision(a: ReportRevision, b: ReportRevision) {
   return a.id === b.id && a.inspectorId === b.inspectorId &&
     a.version === b.version && a.updatedAt === b.updatedAt;
 }
@@ -25,13 +31,18 @@ function mergeValue(base: any, edit: any, current: any, field: string): any {
   if (equal(base, current)) return edit;
   if (Array.isArray(base) && Array.isArray(edit) && Array.isArray(current)
       && (field === 'rolls' || field === 'defects')) {
-    // Existing rows are editable, never added or deleted by Edit Report.
+    // Merge new draft rows by stable ID. Only unsaved rows are removable in the editor.
     // Keep new rows and their ordering, and never resurrect deleted evidence.
     const result = [...current];
     for (const row of edit) {
       const original = base.find(item => item.id === row.id);
       if (equal(original, row)) continue;
       const index = current.findIndex(item => item.id === row.id);
+      if (!original && index < 0) {
+        result.push(row);
+        continue;
+      }
+      if (!original && equal(row, current[index])) continue;
       if (!original || index < 0) throw new ReportConflict('A roll or defect changed or was removed. Your draft is preserved. Download a backup before reviewing the latest report.');
       result[index] = mergeValue(original, row, current[index], field);
     }

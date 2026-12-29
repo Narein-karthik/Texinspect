@@ -142,6 +142,7 @@ export interface Inspection {
   season?: string;
   dyeLot?: string;
   inspectorId: string;
+  factoryId?: string;
   inspectorName: string;
   inspectionDate: string;
   rolls: Roll[];

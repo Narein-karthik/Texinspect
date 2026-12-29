@@ -1,10 +1,11 @@
+import { VerdictControl } from './VerdictControl';
 import {
   FileBarChart
 } from 'lucide-react';
 import { cn } from '../../../utils/classNames';
 import type { InspectionWorkflow } from '../useInspectionWorkflow';
 
-export function InspectionHeader({ inspection, navigate, handleManualVerdict }: Pick<InspectionWorkflow, 'inspection' | 'navigate' | 'handleManualVerdict'>) {
+export function InspectionHeader({ inspection, navigate }: Pick<InspectionWorkflow, 'inspection' | 'navigate'>) {
   return (
     <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-6">
       <div className="flex justify-between items-start">
@@ -38,11 +39,11 @@ export function InspectionHeader({ inspection, navigate, handleManualVerdict }: 
       >
         <div>
           <div className="text-3xl font-black tracking-tighter leading-none mb-1">
-            {inspection.pointsPer100Yds.toFixed(1)}
+            {inspection.pointsPer100Yds.toFixed(2)}
           </div>
 
           <div className="text-[9px] font-black uppercase tracking-widest opacity-60">
-            PTS / 100M²
+            PTS / 100 m&sup2;
           </div>
         </div>
 
@@ -51,44 +52,7 @@ export function InspectionHeader({ inspection, navigate, handleManualVerdict }: 
         </div>
       </div>
 
-      <div className="bg-gray-50 rounded-[2rem] p-4 border border-gray-100">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-              Manual Verdict
-            </div>
-            <div className="text-xs font-bold text-gray-500 mt-1">
-              Auto rule accepts reports at 40 points or below.
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => handleManualVerdict(true)}
-            className={cn(
-              'py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all',
-              inspection.isPass
-                ? 'bg-green-600 text-white border-green-600'
-                : 'bg-white text-green-700 border-green-200'
-            )}
-          >
-            Accept
-          </button>
-
-          <button
-            onClick={() => handleManualVerdict(false)}
-            className={cn(
-              'py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all',
-              !inspection.isPass
-                ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-white text-rose-700 border-rose-200'
-            )}
-          >
-            Reject
-          </button>
-        </div>
-      </div>
+      <VerdictControl inspection={inspection} />
     </div>
   );
 }

@@ -45,7 +45,7 @@ export function RollSummaryTable({ inspection, data }: { inspection: Inspection;
                     "px-4 py-4 border border-gray-100 text-sm font-bold",
                     rollYield > 40 ? "text-red-600" : "text-green-600"
                   )}>
-                    {rollYield.toFixed(1)}
+                    {rollYield.toFixed(2)}
                   </td>
                 </tr>
               );

@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "dev:staging": "vite --mode staging --host 127.0.0.1 --port 3001 --strictPort",
+    "build:staging": "vite build --mode staging --outDir dist-staging"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^7.0.1",

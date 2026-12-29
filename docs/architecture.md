@@ -43,9 +43,11 @@ new authentication redirect was added.
 ## Data Flow
 
 `AuthProvider` listens for Firebase authentication, resolves the stored account,
-and subscribes to inspections through `inspectionService`. Admins retain the
-all-inspections subscription; inspectors retain their existing filtered query.
-The Zustand store remains the shared source of inspection state.
+and subscribes to inspections through `inspectionService`. Admins query their
+assigned factory, and inspectors query their own reports. The Zustand store
+overlays pending edits on the snapshots for that signed-in user. Pending
+records are kept in IndexedDB by UID. Report editor drafts have separate
+tab-specific keys. A final report save requires server acknowledgement.
 
 Page components compose feature components. Feature hooks coordinate local form
 state and store actions. Firebase SDK reads/writes belong in the Firebase
@@ -70,11 +72,14 @@ stylesheets, fonts, image decoding, A4 print settings and browser-print fallback
 - `lengthYards` and `pointsPer100Yds` are legacy stored field names. The current
   calculations use meters despite those names. Renaming them requires a separate
   migration, not a source cleanup.
-- Inspection logging currently uses the first roll's width for scoring. Report
-  editing uses length-weighted width. Both existing formulas are intentionally
-  preserved and covered by regression tests.
-- Existing verdict overrides, absent-field defaults, number formatting, image
-  processing settings and report table output are preserved.
+- Logging and report editing use the total inspected area across all rolls.
+  Each roll contributes its length in metres times its width in inches times
+  0.0254. Divide the total points by that area, multiply by 100 and round
+  the result to two decimals. Scores through 40.00 pass. The owning inspector
+  can select Pass or Fail independently of the score. Selecting Auto clears
+  the override. Reading a report alone never recalculates stored values.
+- Photos may be embedded legacy images, older private Storage references,
+  or new factory-scoped references. Use `EvidenceImage` for all three.
 - Hidden legacy report sections remain in the document so this refactor does not
   remove existing markup or alter print behavior.
 - Keep animation keys, conditional form mounting, document IDs, Tailwind class
@@ -95,12 +100,10 @@ check. Tests use the existing `tsx`
 dependency and Node's built-in test runner. They cover calculations, legacy data,
 report edits, Firebase contracts with mocks, and the print service lifecycle.
 
-No dependency versions, Firebase rules, environment variables, deployment
-rewrites or backend function behavior were changed. Real Google sign-in,
-production Firestore access, and native-device speech permissions still need
-their usual authenticated/device smoke tests before deployment.
+See [the January 7 release checklist](jan7-release.md) for current validation
+and [the staging guide](staging-and-backfill.md) for environment setup.
 
-## Refactor Verification Record
+## Historical refactor verification
 
 - TypeScript checking and production builds passed after the major extraction
   stages. The existing bundle-size warning remains.

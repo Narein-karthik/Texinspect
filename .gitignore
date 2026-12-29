@@ -8,3 +8,6 @@ coverage/
 !.env.example
 /firebase-applet-config.json
 .vercel
+!.env.staging.example
+/dist-staging/
+/migration-private/

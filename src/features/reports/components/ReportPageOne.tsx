@@ -94,12 +94,12 @@ export function ReportPageOne({ inspection, data }: { inspection: Inspection; da
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
               <div className="text-[8px] font-black uppercase tracking-widest text-blue-400">4 Point System Result</div>
-              <div className="mt-2 text-4xl font-black text-blue-600">{inspection.pointsPer100Yds.toFixed(1)}</div>
+              <div className="mt-2 text-4xl font-black text-blue-600">{inspection.pointsPer100Yds.toFixed(2)}</div>
               <div className="mt-1 text-[9px] font-bold uppercase tracking-widest text-blue-400">points / 100 sq meters</div>
             </div>
 
             <div className={cn('rounded-2xl border p-4 flex flex-col justify-center', inspection.isPass ? 'border-green-100 bg-green-50' : 'border-red-100 bg-red-50')}>
-              <div className="text-[8px] font-black uppercase tracking-widest text-gray-400">Final Verdict</div>
+              <div className="text-[8px] font-black uppercase tracking-widest text-gray-400">{inspection.verdictOverride ? 'Inspector verdict' : 'Final Verdict'}</div>
               <div className={cn('mt-2 text-2xl font-black uppercase', inspection.isPass ? 'text-green-600' : 'text-red-600')}>
                 {inspection.isPass ? 'Accepted' : 'Rejected'}
               </div>

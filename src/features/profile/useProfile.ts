@@ -1,3 +1,4 @@
+import { reportError } from '../../utils/errorMonitoring';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../../services/firebase/client';
@@ -39,7 +40,7 @@ export function useProfile() {
       setIsEditingName(false);
       setMessage('Name updated successfully.');
     } catch (error) {
-      console.error(error);
+      reportError("profile.save", error);
       setMessage('Could not update name. Please try again.');
     } finally {
       setIsSaving(false);

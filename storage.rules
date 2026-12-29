@@ -1,21 +1,33 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /evidence/{uid}/{report}/{photo} {
-      function owner() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      function admin() {
-        return request.auth != null &&
-          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
-      }
-      allow get: if owner() || admin();
-      allow create: if owner()
-        && report.matches('[A-Za-z0-9_-]{1,128}')
-        && photo.matches('[a-f0-9]{64}[.]jpg')
-        && request.resource.size > 0 && request.resource.size <= 2097152
-        && request.resource.contentType == 'image/jpeg'
-        && firestore.get(/databases/(default)/documents/inspections/$(report)).data.inspectorId == uid;
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
+    function member(factory) {
+      return signedIn() && profile().factoryId == factory;
+    }
+    match /evidence/{factory}/{uid}/{inspection}/{image} {
+      allow get: if member(factory) && (request.auth.uid == uid || profile().role == 'ADMIN');
+      // A queued offline inspection can upload evidence before its first database write.
+      allow create: if member(factory) && request.auth.uid == uid
+        && inspection.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
+        && ((image.matches('^[a-f0-9]{64}[.]jpg$') && request.resource.contentType == 'image/jpeg')
+          || (image.matches('^[a-f0-9]{64}[.]png$') && request.resource.contentType == 'image/png')
+          || (image.matches('^[a-f0-9]{64}[.]webp$') && request.resource.contentType == 'image/webp'));
+    }
+    // Older paths lack a factory segment. Admin access requires the matching
+    // report in the same factory. Existing images are read-only.
+    match /evidence/{uid}/{inspection}/{image} {
+      function report() {
+        return firestore.get(/databases/(default)/documents/inspections/$(inspection)).data;
+      }
+      allow get: if signedIn() && (request.auth.uid == uid
+        || (profile().role == 'ADMIN' && report().inspectorId == uid
+          && report().factoryId == profile().factoryId));
+    }
+    match /{allPaths=**} { allow read, write: if false; }
   }
 }

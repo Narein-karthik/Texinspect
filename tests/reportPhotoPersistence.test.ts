@@ -10,6 +10,7 @@ test('report photo updates require a successful server save before changing the 
   let failSave = true;
   const navigator = { onLine: true };
   const fixture = {
+    auth: { currentUser: { uid: original.inspectorId } },
     inspectionService: {
       async saveInspection(inspection: Inspection) {
         writes.push(inspection);
@@ -24,7 +25,7 @@ test('report photo updates require a successful server save before changing the 
   const result = await build({
     entryPoints: ['src/store.ts'], bundle: true, write: false, platform: 'node', format: 'cjs',
     plugins: [{ name: 'store-fixture', setup(builder) {
-      builder.onResolve({ filter: /^(idb-keyval|\.\/services\/firebase\/inspectionService)$/ }, () => ({ path: 'mock', namespace: 'fixture' }));
+      builder.onResolve({ filter: /^(idb-keyval|\.\/services\/firebase\/(inspectionService|client))$/ }, () => ({ path: 'mock', namespace: 'fixture' }));
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
         contents: `const mock = globalThis.__storeFixture; ${Object.keys(fixture).map(key => `export const ${key} = mock.${key};`).join('\n')}`,
       }));
@@ -35,6 +36,7 @@ test('report photo updates require a successful server save before changing the 
     module, module.exports, { __storeFixture: fixture }, navigator,
   );
   const store = module.exports.useStore;
+  await store.getState().beginSession({ id: original.inspectorId, factoryId: 'factory-1', role: 'INSPECTOR', name: 'Inspector' });
   store.getState().setInspections([original]);
   const changes = { representativeFabricImageUrl: 'data:image/jpeg;base64,abc' };
 

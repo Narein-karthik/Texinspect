@@ -6,7 +6,10 @@ export function EvidenceImage({ src, ...props }: ImgHTMLAttributes<HTMLImageElem
   const [attempt, setAttempt] = useState(0);
   const remote = !!src && isStoredPhoto(src);
   useEffect(() => {
-    if (!remote) return;
+    if (!remote) {
+      setImage(undefined);
+      return;
+    }
     let active = true;
     let url: string;
     readPhoto(src).then(blob => {

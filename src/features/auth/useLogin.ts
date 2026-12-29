@@ -1,3 +1,4 @@
+import { reportError } from '../../utils/errorMonitoring';
 import React from 'react';
 import { signInWithGoogle } from '../../services/firebase/client';
 import { LOGIN_ERROR_KEY, LOGIN_MODE_KEY, LOGIN_ROLE_KEY } from './constants';
@@ -36,7 +37,7 @@ export function useLogin() {
     try {
       await signInWithGoogle();
     } catch (error) {
-      console.error(error);
+      reportError("auth.login", error);
     } finally {
       setLoadingAction(null);
     }

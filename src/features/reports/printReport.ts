@@ -100,9 +100,12 @@ export async function printReport(reportElement: HTMLDivElement) {
     new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
   ]);
   await printWindow.document.fonts?.ready;
-  await Promise.all(
-    Array.from(printWindow.document.images).map((image) => image.decode().catch(() => undefined))
-  );
+  try {
+    await Promise.all(Array.from(printWindow.document.images, image => image.decode()));
+  } catch {
+    printWindow.close();
+    throw new Error('A report photo could not be loaded for printing. Retry after the photos finish loading.');
+  }
 
   printWindow.focus();
   printWindow.print();

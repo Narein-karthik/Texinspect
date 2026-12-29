@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAdminDashboardData } from '../src/features/analytics/dashboardAnalytics';
 import { getReportAnalytics } from '../src/features/analytics/reportAnalytics';
-import { calculateInspectionRollStats } from '../src/features/inspections/inspectionCalculations';
+import { calculateInspectionRollStats, chooseVerdict, scoreRolls } from '../src/features/inspections/inspectionCalculations';
 import { buildReportData } from '../src/features/reports/reportData';
 import { buildReportEdits } from '../src/features/reports/reportEdits';
 import { generateCertificateRef, getCertificateRef } from '../src/utils/certificate';
@@ -29,15 +29,16 @@ test('metric calculations retain thresholds, rounding, and invalid-input behavio
   assert.equal(calculateRollWeightKg(150, 0, 100), undefined);
 });
 
-test('logging and report editing preserve their distinct existing width formulas', () => {
+test('logging and report editing use the same inspected area regardless of roll order', () => {
   const inspection = inspectionFixture();
   const before = structuredClone(inspection);
   const logged = calculateInspectionRollStats(inspection.rolls);
   assert.equal(logged.totalPoints, 8);
-  assert.equal(logged.pointsPer100, calculateFourPointStats(8, 150, 40));
+  assert.equal(logged.pointsPer100, 4.5);
   const edited = buildReportEdits(inspection, inspection);
   assert.equal(edited.pointsPer100Yds, calculateFourPointStats(8, 150, (100 * 40 + 50 * 60) / 150));
-  assert.notEqual(edited.pointsPer100Yds, logged.pointsPer100);
+  assert.equal(edited.pointsPer100Yds, logged.pointsPer100);
+  assert.deepEqual(calculateInspectionRollStats([...inspection.rolls].reverse()), logged);
   assert.equal(edited.version, 3);
   assert.equal(edited.certificateRef, 'GLOULT16062026');
   assert.equal('pointsPer100Meters' in edited, false);
@@ -104,4 +105,19 @@ test('analytics preserve severity buckets, ordering, distinct meters and admin c
   assert.equal(dashboard.inspectors[0].reportCount, 2);
   assert.equal(dashboard.inspectors[0].customerCount.size, 1);
   assert.equal(dashboard.completedReports.length, 1);
+});
+
+test('manual pass and fail survive edits and Auto restores the calculated verdict', () => {
+  const report = inspectionFixture();
+  const fail = { ...report, ...chooseVerdict(report, 'Fail') };
+  assert.equal(buildReportEdits(fail, fail).isPass, false);
+  assert.equal(chooseVerdict(fail, 'Auto').isPass, true);
+  for (const roll of report.rolls) roll.lengthYards /= 10;
+  assert.equal(scoreRolls(report.rolls, report).isPass, false);
+  const pass = { ...report, ...chooseVerdict(report, 'Pass') };
+  assert.equal(scoreRolls(pass.rolls, pass).isPass, true);
+  assert.equal(buildReportEdits(pass, pass).isPass, true);
+  assert.deepEqual(chooseVerdict(pass, 'Auto'), {
+    isPass: false, verdictOverride: false, totalPoints: 8, pointsPer100Yds: 44.99,
+  });
 });

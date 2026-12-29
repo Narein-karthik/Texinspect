@@ -64,3 +64,38 @@ test('blocked print popup retains the browser print fallback', async () => {
     globalThis.document = oldDocument;
   }
 });
+
+test('printing stops when a protected photo is pending or fails to decode', async () => {
+  const oldWindow = globalThis.window;
+  const oldDocument = globalThis.document;
+  let opened = 0, closed = 0, warnings = 0, printed = 0;
+  let onLoad: () => void;
+  try {
+    globalThis.document = { fonts: { ready: Promise.resolve() }, querySelectorAll: () => [] } as unknown as Document;
+    globalThis.window = {
+      location: { origin: 'https://test.invalid' },
+      alert: () => warnings++,
+      setTimeout: (fn: () => void) => fn(),
+      open: () => {
+        opened++;
+        return {
+          addEventListener: (_event: string, cb: () => void) => { onLoad = cb; },
+          document: { open() {}, write() {}, close() { onLoad(); },
+            images: [{ decode: async () => { throw new Error('decode failed'); } }] },
+          print: () => printed++,
+          close: () => closed++,
+        };
+      },
+    } as unknown as Window & typeof globalThis;
+    await printReport({ querySelector: () => ({}) } as unknown as HTMLDivElement);
+    assert.equal(warnings, 1);
+    assert.equal(opened, 0);
+    const report = { querySelector: () => null, querySelectorAll: () => [], outerHTML: '<div />' };
+    await assert.rejects(printReport(report as unknown as HTMLDivElement), /photo could not be loaded/);
+    assert.equal(closed, 1);
+    assert.equal(printed, 0);
+  } finally {
+    globalThis.window = oldWindow;
+    globalThis.document = oldDocument;
+  }
+});
