@@ -17,6 +17,7 @@ import { getStorage, ref, uploadBytes, getBytes } from 'firebase/storage';
 const { values }=parseArgs({options:{'confirm-project':{type:'string'}},strict:true});
 const config = selectFirebaseConfig('staging', process.env);
 if (values['confirm-project'] !== config.projectId) throw new Error('Explicit staging project confirmation required.');
+if (!config.storageBucket) throw new Error('Live evidence checks require a configured staging Storage bucket.');
 if(process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST||process.env.FIREBASE_STORAGE_EMULATOR_HOST) throw new Error('Remove emulator environment overrides for the staging integration test.');
 const adminApp=initAdmin({credential:applicationDefault(),projectId:config.projectId,storageBucket:config.storageBucket});
 const db=adminFirestore(adminApp), authAdmin=adminAuth(adminApp), bucket=adminStorage(adminApp).bucket();
@@ -30,7 +31,7 @@ function client(name){const app=initializeApp(config,`${run}-${name}`);const val
 async function member(name,role,factoryId){
   const uid=`${run}-${name}`, email=`${uid}@example.test`,password=randomUUID()+randomUUID();
   await authAdmin.createUser({uid,email,password});users.push(uid);
-  const profile={id:uid,name,role,factoryId};const profileRef=db.collection('users').doc(uid);await profileRef.create(profile);docs.push(profileRef);
+  const profile={id:uid,name,role,factoryId,active:true};const profileRef=db.collection('users').doc(uid);await profileRef.create(profile);docs.push(profileRef);
   const c=client(name);await signInWithEmailAndPassword(c.auth,email,password);return {...c,uid,name,factoryId};
 }
 function report(uid,name,factoryId,id){return {id,customerName:'Synthetic QA',orderNumber:'QA',inspectorId:uid,inspectorName:name,factoryId,inspectionDate:'2026-01-01',rolls:[],status:'DRAFT',syncStatus:'SYNCED',totalPoints:0,pointsPer100Yds:0,isPass:true};}
@@ -67,6 +68,23 @@ try {
   await check('invalid image MIME denied',()=>denied(uploadBytes(ref(owner.storage,badPath),new Uint8Array([1]),{contentType:'text/plain'})));
   await check('oversize image denied',()=>denied(uploadBytes(ref(owner.storage,badPath),new Uint8Array(5*1024*1024+1),{contentType:'image/jpeg'})));
   await check('foreign admin cannot delete report',()=>denied(deleteDoc(doc(foreignAdmin.db,'inspections',id))));
+  const manager=await member('manager','MANAGER',factoryA);
+  await check('manager can read reports and evidence in their factory',async()=>{
+    assert.ok((await getDoc(doc(manager.db,'inspections',id))).exists());
+    assert.deepEqual(Buffer.from(await getBytes(ref(manager.storage,path))),bytes);
+  });
+  await check('manager cannot update or delete an inspection',async()=>{
+    await denied(updateDoc(doc(manager.db,'inspections',id),{customerName:'Blocked'}));
+    await denied(deleteDoc(doc(manager.db,'inspections',id)));
+  });
+  await check('owner cannot set their own activation flag',()=>denied(updateDoc(doc(owner.db,'users',owner.uid),{active:false})));
+  await db.collection('users').doc(owner.uid).update({active:false});
+  await check('inactive session cannot read or write reports or photos',async()=>{
+    await denied(getDoc(doc(owner.db,'inspections',id)));
+    await denied(updateDoc(doc(owner.db,'inspections',id),{customerName:'Blocked'}));
+    await denied(getBytes(ref(owner.storage,path)));
+    await denied(uploadBytes(ref(owner.storage,path),bytes,{contentType:'image/jpeg'}));
+  });
   console.log(`${passed} staging assertions passed.`);
 } finally {
   // Admin cleanup touches only exact synthetic IDs/paths created by this run.

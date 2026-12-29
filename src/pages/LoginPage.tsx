@@ -76,7 +76,7 @@ export const LoginPage = () => {
             </button>
           </div>
 
-          <div className="grid gap-3 border-t border-white/10 pt-5">
+          {import.meta.env.MODE !== 'staging' && <div className="grid gap-3 border-t border-white/10 pt-5">
             <div className="text-left">
               <p className="text-[10px] font-black uppercase tracking-widest text-white/35 mb-2">
                 First Time User
@@ -92,10 +92,10 @@ export const LoginPage = () => {
 
               {loadingAction === 'INSPECTOR_SIGN_UP' ? 'Creating...' : 'Create Inspector Account'}
             </button>
-          </div>
+          </div>}
 
           <p className="text-[10px] text-white/35 font-bold leading-relaxed">
-            New accounts are created as inspectors. Admin access works only after the account is marked ADMIN in Firebase.
+            {import.meta.env.MODE === 'staging' ? 'Use your assigned staging account. Managers use Login As Inspector to view factory reports.' : 'New accounts are created as inspectors. Admin access works only after the account is marked ADMIN in Firebase.'}
           </p>
         </div>
 

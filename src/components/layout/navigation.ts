@@ -4,6 +4,7 @@ import type { UserRole } from '../../types';
 export interface NavigationItem { icon: LucideIcon; label: string; path: string; }
 
 export function getNavigationItems(role: UserRole): NavigationItem[] {
+  if (role === 'MANAGER') return [{ icon: FileText, label: 'Reports', path: '/reports' }];
   const navItems = role === 'ADMIN'
     ? [
       { icon: Home, label: 'Admin', path: '/' },

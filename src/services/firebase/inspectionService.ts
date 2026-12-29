@@ -112,13 +112,13 @@ export const inspectionService = {
     }
   },
 
-  async getUserInspections(userId: string) {
+  async getUserInspections(userId: string, factoryId: string) {
 
     try {
 
       const q = query(
         collection(db, INSPECTIONS_COLLECTION),
-        where("inspectorId", "==", userId)
+        where("inspectorId", "==", userId), where("factoryId", "==", factoryId)
       );
 
       const querySnapshot = await getDocs(q);
@@ -135,13 +135,14 @@ export const inspectionService = {
 
   subscribeToInspections(
     userId: string,
+    factoryId: string,
     callback: (inspections: Inspection[]) => void,
     onError?: () => void
   ) {
 
     const q = query(
       collection(db, INSPECTIONS_COLLECTION),
-      where("inspectorId", "==", userId)
+      where("inspectorId", "==", userId), where("factoryId", "==", factoryId)
     );
 
     return onSnapshot(

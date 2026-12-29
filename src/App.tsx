@@ -17,8 +17,8 @@ function RecordPage({ report = false }: { report?: boolean }) {
   const { id } = useParams();
   const user = useStore(state => state.currentUser);
   const record = useStore(state => state.inspections.find(item => item.id === id));
-  if (user.role === 'ADMIN' && !report) return <Navigate to={`/reports/${id}`} replace />;
-  if (!record || (user.role !== 'ADMIN' && user.id !== record.inspectorId)) {
+  if (['ADMIN','MANAGER'].includes(user.role) && !report) return <Navigate to={`/reports/${id}`} replace />;
+  if (!record || (user.role === 'INSPECTOR' && user.id !== record.inspectorId)) {
     return (
       <div className="p-8 text-center">
         <p role="alert" className="mb-4 font-semibold">This inspection is unavailable.</p>
@@ -51,7 +51,7 @@ function AppRoutes() {
               exit={{ opacity: 0, x: -10 }}
               transition={{ duration: 0.2 }}
             >
-              <Dashboard />
+              {role === "MANAGER" ? <Navigate to="/reports" replace /> : <Dashboard />}
             </motion.div>
           }
         />

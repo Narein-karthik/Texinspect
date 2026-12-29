@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { LOGIN_ERROR_EVENT, LOGIN_ERROR_KEY, LOGIN_MODE_KEY, LOGIN_ROLE_KEY, type LoginMode } from '../../features/auth/constants';
 import type { User, UserRole } from '../../types';
 import { auth, db } from './client';
@@ -26,9 +26,10 @@ export async function resolveUser(firebaseUser: NonNullable<typeof auth.currentU
   const requestedRole = (localStorage.getItem(LOGIN_ROLE_KEY) as UserRole | null) || 'INSPECTOR';
   const loginMode = (localStorage.getItem(LOGIN_MODE_KEY) as LoginMode | null) || 'SIGN_IN';
   const userRef = doc(db, 'users', firebaseUser.uid);
+  const staging = auth.app?.options.projectId === 'texinspect-staging';
   let snapshot;
   try {
-    snapshot = await getDoc(userRef);
+    snapshot = await (staging ? getDocFromServer(userRef) : getDoc(userRef));
   } catch (error) {
     const code = (error as { code?: string })?.code;
     if (typeof window !== 'undefined' && window.location?.hostname === 'localhost') {
@@ -45,6 +46,14 @@ export async function resolveUser(firebaseUser: NonNullable<typeof auth.currentU
   }
   const existingUser = snapshot.exists() ? (snapshot.data() as User) : null;
 
+  if (staging && (!existingUser || existingUser.active !== true || existingUser.id !== firebaseUser.uid ||
+    !/^[a-zA-Z0-9_-]{1,128}$/.test(existingUser.factoryId) ||
+    !['INSPECTOR', 'MANAGER', 'ADMIN'].includes(existingUser.role))) {
+    setLoginError('This staging account needs an active profile and factory assignment. Contact your administrator.');
+    await auth.signOut();
+    throw new AdminAccessDeniedError();
+  }
+
   if (!existingUser && loginMode === 'SIGN_IN') {
     setLoginError('No account found for this Google login. If you already have an account, select the same Google email you used to register. If the issue persists, contact an administrator.');
     await auth.signOut();
@@ -60,7 +69,7 @@ export async function resolveUser(firebaseUser: NonNullable<typeof auth.currentU
 
   const role: UserRole = existingUser?.role === 'ADMIN' && requestedRole === 'ADMIN'
     ? 'ADMIN'
-    : 'INSPECTOR';
+    : staging && existingUser?.role === 'MANAGER' ? 'MANAGER' : 'INSPECTOR';
 
   const user: User = {
     id: firebaseUser.uid,

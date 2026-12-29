@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {selectFirebaseConfig} from '../src/services/firebase/environment.mjs';
-const env={VITE_STAGING_FIREBASE_API_KEY:'test-key',VITE_STAGING_FIREBASE_AUTH_DOMAIN:'example-stage.firebaseapp.com',VITE_STAGING_FIREBASE_PROJECT_ID:'example-stage',VITE_STAGING_FIREBASE_STORAGE_BUCKET:'example-stage.firebasestorage.app',VITE_STAGING_FIREBASE_MESSAGING_SENDER_ID:'123',VITE_STAGING_FIREBASE_APP_ID:'stage-app'};
+const env={VITE_STAGING_FIREBASE_API_KEY:'test-key',VITE_STAGING_FIREBASE_AUTH_DOMAIN:'texinspect-staging.firebaseapp.com',VITE_STAGING_FIREBASE_PROJECT_ID:'texinspect-staging',VITE_STAGING_FIREBASE_STORAGE_BUCKET:'texinspect-staging.firebasestorage.app',VITE_STAGING_FIREBASE_MESSAGING_SENDER_ID:'18206130204',VITE_STAGING_FIREBASE_APP_ID:'1:18206130204:web:test'};
 test('staging never falls back to production configuration',()=>{
   assert.throws(()=>selectFirebaseConfig('staging',{}));
   assert.throws(()=>selectFirebaseConfig('staging',{...env,VITE_STAGING_FIREBASE_PROJECT_ID:'tex-proj'}));
   assert.throws(()=>selectFirebaseConfig('staging',{...env,VITE_STAGING_FIREBASE_STORAGE_BUCKET:'tex-proj.firebasestorage.app'}));
-  assert.equal(selectFirebaseConfig('staging',env).projectId,'example-stage');
+  assert.equal(selectFirebaseConfig('staging',env).projectId,'texinspect-staging');
 });
 
 test('production reads the web config only and staging rejects any shared identity', () => {

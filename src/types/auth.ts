@@ -6,4 +6,5 @@ export interface User {
   name: string;
   role: UserRole;
   factoryId: string;
+  active?: boolean;
 }

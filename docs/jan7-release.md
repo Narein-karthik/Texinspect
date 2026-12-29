@@ -1,12 +1,12 @@
 # TexInspect | January 7 release checklist
 
-**December 29, 2026 · Local candidate only.** The original checkout, remote branches, Firebase data, and deployed app are unchanged. The local integration branch is based on `505bac1`. Its source tree matches GitHub main at `6753b57` before integration. The histories differ because GitHub combined the configuration commits.
+**December 29, 2026 · Staging verification.** The January application build is local. Firestore rules are deployed only to `texinspect-staging` (project number `18206130204`). Production was untouched.
 
 ## Decisions
 
 - Score all rolls together using their total area. An automatic result of 40.00 points per 100 square metres or less passes. The owning inspector can select **Pass**, **Fail**, or **Auto**. A manual decision survives later edits. Revisit override permissions as the user base grows.
 - Keep the inspector's local changes on the device until sync succeeds. A final report edit needs server confirmation. Check the sync status before switching devices.
-- Keep the existing signup policy under review. Signup still assigns the default factory. Confirm how each inspector is approved before adding more factories.
+- Require a provisioned staging profile with a matching UID, an assigned factory and explicit `active: true`. Inspectors access their own reports in that factory, managers have read-only factory report and photo access, and admins can delete reports in their factory.
 
 ## Local results
 
@@ -14,9 +14,10 @@
 | --- | --- |
 | TypeScript and automated tests | Passed, 49 tests |
 | Production and staging builds | Passed with synthetic settings. Each output contained only the intended test configuration. Vite warned about the main and HEIC bundles. |
-| Photo storage and print | A real JPEG round trip passed using simulated storage. Print tests covered pending and failed images. |
-| Firebase rules | The offline compiler accepted Firestore rules. It warned about cross-service Firestore lookups in Storage rules. Runtime access remains unverified. |
-| Browser and emulator | The test browser could not reach the local page. The Firestore emulator could not open a local socket. |
+| Photo storage and print | Chrome generated a PDF with representative and defect photographs served by simulated protected Storage. Automated print tests cover pending and failed images. |
+| Firestore rules | Ten local emulator permission cases passed. The deployed staging rules match local source and deny anonymous access. Five staging profiles are active and three test reports match their owners' factories. |
+| Storage rules | Fifteen permission cases passed in the Firebase Rules simulator. Staging stays on Spark and has no bucket, so live uploads, authenticated downloads, and end-to-end photo reconnection remain unverified. |
+| Offline sync | Automated tests cover local persistence, account switching, failed writes, reconnect retry and preserving newer local revisions. |
 
 ## Before release
 

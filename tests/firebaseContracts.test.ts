@@ -89,6 +89,7 @@ test('account resolution preserves signup, admin rejection and role selection', 
     const { resolveUser, AdminAccessDeniedError } = await isolatedService('src/services/firebase/accountService.ts', {
       db: {}, auth: { signOut: async () => { signOutCount++; } },
       doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
+      getDocFromServer: async () => { throw new Error("Unexpected staging lookup"); },
       getDoc: async (ref: { id: string }) => ({ exists: () => Boolean(existing && ref.id === firebaseUser.uid), data: () => existing }),
       setDoc: async (...args: any[]) => { writes.push(args); },
     });
@@ -136,6 +137,7 @@ test('account lookup reports permission and transient failures without creating 
     const { resolveUser, AccountLookupError } = await isolatedService('src/services/firebase/accountService.ts', {
       db: {}, auth: { signOut: async () => { signOutCount++; } },
       doc: (_db: unknown, collection: string, id: string) => ({ collection, id }),
+      getDocFromServer: async () => { throw lookupError; },
       getDoc: async () => { throw lookupError; }, setDoc: async (...args: any[]) => { writes.push(args); },
     });
     await assert.rejects(resolveUser({ uid: 'user-1', displayName: null, email: 'x@example.test', photoURL: null }), AccountLookupError);

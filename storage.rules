@@ -6,12 +6,18 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
     function member(factory) {
-      return signedIn() && profile().factoryId == factory;
+      return active() && profile().factoryId == factory;
+    }
+    function active() {
+      return signedIn() && profile().id == request.auth.uid
+        && profile().get('active', false) == true
+        && profile().role in ['INSPECTOR','MANAGER','ADMIN'];
     }
     match /evidence/{factory}/{uid}/{inspection}/{image} {
-      allow get: if member(factory) && (request.auth.uid == uid || profile().role == 'ADMIN');
+      allow get: if member(factory) && (request.auth.uid == uid || profile().role in ['MANAGER','ADMIN']);
       // A queued offline inspection can upload evidence before its first database write.
       allow create: if member(factory) && request.auth.uid == uid
+        && profile().role in ['INSPECTOR','ADMIN']
         && inspection.matches('^[a-zA-Z0-9_-]{1,128}$')
         && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
         && ((image.matches('^[a-f0-9]{64}[.]jpg$') && request.resource.contentType == 'image/jpeg')
@@ -24,9 +30,8 @@ service firebase.storage {
       function report() {
         return firestore.get(/databases/(default)/documents/inspections/$(inspection)).data;
       }
-      allow get: if signedIn() && (request.auth.uid == uid
-        || (profile().role == 'ADMIN' && report().inspectorId == uid
-          && report().factoryId == profile().factoryId));
+      allow get: if member(report().factoryId) && report().inspectorId == uid
+        && (request.auth.uid == uid || profile().role in ['MANAGER','ADMIN']);
     }
     match /{allPaths=**} { allow read, write: if false; }
   }

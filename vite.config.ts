@@ -6,6 +6,9 @@ import {defineConfig, loadEnv} from 'vite';
 import { selectFirebaseConfig } from './src/services/firebase/environment.mjs';
 
 export default defineConfig(({mode}) => {
+  if (process.env.VERCEL_GIT_COMMIT_REF === 'staging' && mode !== 'staging') {
+    throw new Error('The staging branch must use the staging build and Firebase project.');
+  }
   const firebase = selectFirebaseConfig(mode, loadEnv(mode, '.', 'VITE_'));
   return {
     plugins: [react(), tailwindcss()],

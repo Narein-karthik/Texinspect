@@ -19,18 +19,19 @@ export function selectFirebaseConfig(mode, env) {
     apiKey: env.VITE_STAGING_FIREBASE_API_KEY,
     authDomain: env.VITE_STAGING_FIREBASE_AUTH_DOMAIN,
     projectId: env.VITE_STAGING_FIREBASE_PROJECT_ID,
-    storageBucket: env.VITE_STAGING_FIREBASE_STORAGE_BUCKET,
+    storageBucket: env.VITE_STAGING_FIREBASE_STORAGE_BUCKET || undefined,
     messagingSenderId: env.VITE_STAGING_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_STAGING_FIREBASE_APP_ID,
   };
-  if (!required.every(key => typeof config[key] === 'string' && config[key].trim())) {
+  if (!required.filter(key => key !== 'storageBucket').every(key => typeof config[key] === 'string' && config[key].trim())) {
     throw new Error('Complete staging Firebase configuration is required. No production fallback.');
   }
   const production = env.VITE_FIREBASE_CONFIG ? productionConfig(env.VITE_FIREBASE_CONFIG) : null;
   const id = config.projectId;
-  if (id === 'tex-proj' || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(id)
+  if (id !== 'texinspect-staging' || config.messagingSenderId !== '18206130204'
+    || !config.appId.startsWith('1:18206130204:web:')
     || config.authDomain !== id + '.firebaseapp.com'
-    || ![id + '.firebasestorage.app', id + '.appspot.com'].includes(config.storageBucket)
+    || (config.storageBucket && ![id + '.firebasestorage.app', id + '.appspot.com'].includes(config.storageBucket))
     || (production && required.some(key => config[key] === production[key]))) {
     throw new Error('Staging requires a separate Firebase project, matching domain and bucket.');
   }

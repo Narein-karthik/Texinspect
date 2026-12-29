@@ -6,7 +6,15 @@ service cloud.firestore {
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function registered() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function validId(value) { return value is string && value.size() > 0 && value.size() <= 128 && value.matches('^[a-zA-Z0-9_\\-]+$'); }
-    function adminFor(factory) { return registered() && profile().role == 'ADMIN' && validId(factory) && profile().factoryId == factory; }
+    function adminFor(factory) { return inFactory(factory) && profile().role == 'ADMIN'; }
+    function active() {
+      return registered() && profile().get('active', false) == true
+        && profile().id == request.auth.uid && validId(profile().factoryId)
+        && profile().role in ['INSPECTOR', 'MANAGER', 'ADMIN'];
+    }
+    function inFactory(factory) { return active() && profile().factoryId == factory; }
+    function viewerFor(factory) { return inFactory(factory) && profile().role in ['MANAGER','ADMIN']; }
+    function writer() { return active() && profile().role in ['INSPECTOR','ADMIN']; }
     function validText(value, max) { return value is string && value.size() <= max; }
     function nonnegative(value) { return value is number && value >= 0 && value <= 1000000000; }
     function validProfile(data, uid) {
@@ -28,23 +36,23 @@ service cloud.firestore {
         && (!('syncStatus' in data) || data.syncStatus in ['LOCAL_ONLY','PENDING_SYNC','SYNCED','ERROR']);
     }
     match /inspections/{inspectionId} {
-      // Existing owners can still read legacy reports without factoryId.
-      allow read: if signedIn() && (resource.data.inspectorId == request.auth.uid || adminFor(resource.data.factoryId));
-      allow create: if registered() && validInspection(request.resource.data, inspectionId) && request.resource.data.inspectorName == profile().name;
-      allow update: if registered() && resource.data.inspectorId == request.auth.uid
+      allow read: if inFactory(resource.data.factoryId)
+        && (resource.data.inspectorId == request.auth.uid || viewerFor(resource.data.factoryId));
+      allow create: if writer() && validInspection(request.resource.data, inspectionId) && request.resource.data.inspectorName == profile().name;
+      allow update: if writer() && resource.data.inspectorId == request.auth.uid
         && validInspection(request.resource.data, inspectionId)
         && request.resource.data.inspectorName == resource.data.inspectorName
-        && (!('factoryId' in resource.data) || request.resource.data.factoryId == resource.data.factoryId);
+        && request.resource.data.factoryId == resource.data.factoryId;
       allow delete: if adminFor(resource.data.factoryId);
     }
     match /users/{uid} {
       allow read: if owner(uid) || adminFor(resource.data.factoryId);
-      // Public signup remains available for the default factory only; assignment to other factories is managed by trusted administrators.
-      allow create: if owner(uid) && validProfile(request.resource.data, uid)
-        && request.resource.data.role == 'INSPECTOR' && request.resource.data.factoryId == 'factory-1';
+      // Provision profiles using a trusted operator after verifying membership.
+      allow create: if false;
       allow update: if validProfile(request.resource.data, uid)
         && request.resource.data.factoryId == resource.data.factoryId
-        && (adminFor(resource.data.factoryId) || (owner(uid) && request.resource.data.role == resource.data.role));
+        && active() && owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','photoURL','updatedAt']);
     }
     match /{document=**} { allow read, write: if false; }
   }

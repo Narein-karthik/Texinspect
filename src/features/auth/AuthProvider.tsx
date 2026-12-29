@@ -40,9 +40,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRecords('ready');
     };
     const onError = () => { if (live) setRecords('error'); };
-    const unsubscribe = currentUser.role === 'ADMIN'
+    const unsubscribe = ['ADMIN','MANAGER'].includes(currentUser.role)
       ? inspectionService.subscribeToAllInspections(currentUser.factoryId, onData, onError)
-      : inspectionService.subscribeToInspections(currentUser.id, onData, onError);
+      : inspectionService.subscribeToInspections(currentUser.id, currentUser.factoryId, onData, onError);
     const sync = () => { if (live) void useStore.getState().syncPending(); };
     window.addEventListener('online', sync); sync();
     return () => { live = false; unsubscribe(); window.removeEventListener('online', sync); };
